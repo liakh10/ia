@@ -23,6 +23,9 @@ const transcript = async caseId => { try { const r = await fetch(`${API}/v1/case
 
 if (!c) {
   $('[data-title]').textContent = 'No such case file';
+  // nothing to show for a case that does not exist: no empty run, evidence or transcript sections
+  document.querySelectorAll('main .band').forEach((b, i) => { if (i) b.hidden = true; });
+  $('[data-quote]').innerHTML = '<p class="note">Every case file is listed on <a href="/cases">Case files</a>.</p>';
 } else {
   $('[data-id]').textContent = c.case;
   $('[data-title]').innerHTML = `<span class="mono" style="font-size:var(--fs-h2)">${esc(c.model)}</span> ${c.tier ? tier(c.tier) : ''}`;

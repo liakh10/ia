@@ -7,6 +7,9 @@ const raw = (/\/agents\/([^/?#]+)/.exec(location.pathname) || [])[1] ?? new URLS
 const a = /^\d{1,9}$/.test(raw) ? await api(`/agents/${Number(raw)}`) : null;
 if (!a) {
   $('[data-model]').textContent = 'No such model in the lineup';
+  // nothing to show for a model that does not exist: no purse, no record, only the way to the lineup
+  document.querySelectorAll('main .band').forEach((b, i) => { if (i) b.hidden = true; });
+  document.querySelector('main .band .note').innerHTML = 'Every model in the lineup is on the <a href="/integrity">Integrity Index</a>.';
 } else {
   $('[data-model]').textContent = a.model;
   $('[data-surety-link]').href = `/sureties?agent=${a.id}`;
