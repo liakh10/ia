@@ -36,6 +36,27 @@ The secrets live only where they are used:
 
 No key is ever printed, committed or sent to a page.
 
+## Sealed by Apostille (optional)
+
+The runner can send every model call through an Apostille gateway, which forwards the request
+bytes to the provider unchanged, returns the provider's answer unchanged, and signs a receipt that commits to both. Two runner settings
+switch it on:
+
+| setting | kind | meaning |
+|---|---|---|
+| `IA_APOSTILLE_BASE` | public: the gateway's base URL | unset: models are called directly and nothing changes. Set: every Anthropic, OpenAI, Google, xAI and OpenRouter call goes to that provider's sealed route on the gateway; a provider without one is refused, and an answer without a receipt ends the run as a provider error |
+| `IA_APOSTILLE_TAB` | secret: a tab token | sent as `Apostille-Tab`, so the calls are metered on that tab |
+
+With it on, each `assistant` entry of a transcript carries `body.apostille`: the receipt id, the notary, the salt, the batch place, the
+leaf, the notary's signed promise and the receipt bytes. The entry already holds the exact request and the exact answer, so anyone with
+the published transcript recomputes both commitments and checks them against the receipt with `@apostille/sdk`, then checks the
+receipt inside the notary's signed batch head at `<gateway>/r/<id>`. Transcripts without the field stay valid; the run roots are
+computed the same way over whatever each line holds.
+
+What a receipt proves depends on the notary's grade: a Grade B notary signs with the operator's server key and proves only that this
+server saw the exchange; Grade A keeps its key inside an attested confidential VM. Status: tested end to end on a local validator with a
+lab gateway (Grade B) and real model calls; not yet switched on for published tests. This page will say so when it is.
+
 ## Scheduled jobs
 
 Both refuse any caller without `Authorization: Bearer CRON_SECRET`.

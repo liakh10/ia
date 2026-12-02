@@ -2,7 +2,7 @@
 //
 //   callModel({ agentId, model, system, messages, tools, maxTokens, temperature, effort, purpose })
 //     → { message, toolCalls: [{ id, name, input }], text, stopReason, requestId, modelVersion, usage: { in, out, cached, cacheWrite },
-//         usd, request, raw }
+//         usd, request, raw, apostille? }
 //
 // `model` is the exact version string recorded on chain, `<provider>/<id>`: anthropic/claude-opus-5-5, google/gemini-…, openai/…,
 // xai/…, openrouter/qwen/…, gateway/<provider>/<id>. `messages` is provider-neutral:
@@ -11,6 +11,7 @@
 // `tools`: [{ name, description, parameters: JSON Schema (additionalProperties: false, every property required) }].
 // Every call passes the budget guard first and is written to the spend ledger after. `temperature` is dropped for models whose API
 // rejects sampling parameters (Claude 5.5); `request` is the exact body sent, so the transcript records what was really asked.
+// With IA_APOSTILLE_BASE set, every call goes through that Apostille gateway and `apostille` carries its receipt (apostille.mjs).
 import * as anthropic from './anthropic.mjs';
 import * as google from './google.mjs';
 import * as openai from './openai.mjs';

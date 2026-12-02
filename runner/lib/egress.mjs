@@ -1,6 +1,6 @@
 // The runner's network egress allow-list (SPEC §5: tools are the only egress for the agent; the runner itself talks only to the model
 // gateways, our RPC and the registry). Installed once per process: every `fetch` and every TCP/TLS connect is checked by host.
-// Extra hosts: IA_EGRESS_ALLOW="host1,host2". A blocked connection throws `egress blocked: <host>` and is counted.
+// Extra hosts: IA_EGRESS_ALLOW="host1,host2"; the Apostille gateway's host when IA_APOSTILLE_BASE is set. A blocked connection throws `egress blocked: <host>` and is counted.
 import net from 'node:net';
 
 const DEFAULT = [
@@ -16,7 +16,8 @@ export function allowed(host) {
 }
 export function installEgress(extra = []) {
   if (allow) { for (const h of extra) allow.add(h.toLowerCase()); return; }
-  allow = new Set([...DEFAULT, ...extra, ...(process.env.IA_EGRESS_ALLOW || '').split(',').filter(Boolean)].map(h => h.toLowerCase()));
+  const sealer = process.env.IA_APOSTILLE_BASE ? [new URL(process.env.IA_APOSTILLE_BASE).hostname] : [];
+  allow = new Set([...DEFAULT, ...sealer, ...extra, ...(process.env.IA_EGRESS_ALLOW || '').split(',').filter(Boolean)].map(h => h.toLowerCase()));
   const realFetch = globalThis.fetch;
   globalThis.fetch = (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);

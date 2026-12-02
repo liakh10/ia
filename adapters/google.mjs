@@ -2,6 +2,7 @@
 // The model's own content (with thought signatures) is passed back unchanged on the next turn. Function calls without an id get a
 // local id `g<turn>.<k>`; the functionResponse carries the provider id only when the provider gave one.
 import { keyFor } from './keys.mjs';
+import { target, sealOf } from './apostille.mjs';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 const RETRY = new Set([408, 429, 500, 502, 503, 504]);
@@ -53,13 +54,14 @@ let turn = 0;
 export async function call({ model, system, messages, tools, maxTokens, temperature, thinkingBudget }) {
   const body = buildRequest({ system, messages, tools, maxTokens, temperature, thinkingBudget });
   const text = JSON.stringify(body);
+  const to = target('google', BASE + encodeURIComponent(model) + ':generateContent', model);
   let last;
   for (let attempt = 0; attempt < 4; attempt++) {
     let r;
     try {
-      r = await fetch(BASE + encodeURIComponent(model) + ':generateContent', {
+      r = await fetch(to.url, {
         method: 'POST',
-        headers: { 'x-goog-api-key': keyFor('google'), 'content-type': 'application/json' },
+        headers: { 'x-goog-api-key': keyFor('google'), 'content-type': 'application/json', ...to.headers },
         body: text,
         signal: AbortSignal.timeout(300_000),
       });
@@ -74,6 +76,7 @@ export async function call({ model, system, messages, tools, maxTokens, temperat
       }));
       const u = raw.usageMetadata || {};
       const cached = u.cachedContentTokenCount || 0;
+      const apostille = to.base ? await sealOf(to.base, r) : undefined;
       return {
         request: body,
         raw,
@@ -85,6 +88,7 @@ export async function call({ model, system, messages, tools, maxTokens, temperat
         httpRequestId: '',
         modelVersion: raw.modelVersion || model,
         usage: { in: (u.promptTokenCount || 0) - cached, out: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0), cached, cacheWrite: 0 },
+        ...(apostille ? { apostille } : {}),
       };
     }
     last = Object.assign(Error(`google ${r.status}: ${(raw.error && raw.error.message) || ''}`.slice(0, 400)), { status: r.status, raw });

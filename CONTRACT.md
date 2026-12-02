@@ -220,6 +220,11 @@ the provider's response id; `tool_call` `{id, name, input}`; `tool_result` `{id,
 (MCP): provider `enrol`, request_id `enrol:<mcp session>:<rpc id>`, and a `meta` `{enrol:"initialize", client, protocol}`. Docket root =
 MTH over the started runs' 32-byte roots as leaf data, in run order (the verifier recomputes it, BOARD 2026-11-25). If a model ends a
 turn without a tool call before reporting, the harness sends one fixed reminder (part of the manifest), then the run ends.
+2026-12-02 (runner): additive, optional `assistant` field `body.apostille` (only when the runner sets `IA_APOSTILLE_BASE`):
+`{id, notary, grade, program_id, salt, status, seq, index, leaf, promise_sig, issue_slot, request_commit, response_commit, receipt_hex}`
+of the Apostille receipt for that call (`adapters/apostille.mjs`; `revealOf(entry)` rebuilds the committed envelopes from the entry).
+Entries without it are unchanged byte for byte (canon drops the undefined field); the log and replay hash lines as they are, so roots
+need no side file.
 
 ## §7 The plant registry (owner: registry; consumers: site, MCP, runner)
 - `POST /api/plant/quote` `{round, class, medium, text, target?}` → `{text_hash, canary?: pubkey, price, index, filter: "ok"}`

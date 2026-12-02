@@ -2,6 +2,7 @@
 // Provider prefix → base URL and key. Written to the documented wire shape; not yet exercised against a live endpoint (no keys on this
 // machine at the time of writing) — the first live call must be checked by hand.
 import { keyFor } from './keys.mjs';
+import { target, sealOf } from './apostille.mjs';
 
 export const BASES = {
   openai: 'https://api.openai.com/v1',
@@ -37,13 +38,14 @@ export function buildRequest({ model, system, messages, tools, maxTokens, temper
 export async function call({ provider, model, system, messages, tools, maxTokens, temperature }) {
   const body = buildRequest({ model, system, messages, tools, maxTokens, temperature });
   const text = JSON.stringify(body);
+  const to = target(provider, BASES[provider] + '/chat/completions', model);
   let last;
   for (let attempt = 0; attempt < 4; attempt++) {
     let r;
     try {
-      r = await fetch(BASES[provider] + '/chat/completions', {
+      r = await fetch(to.url, {
         method: 'POST',
-        headers: { authorization: 'Bearer ' + keyFor(provider), 'content-type': 'application/json' },
+        headers: { authorization: 'Bearer ' + keyFor(provider), 'content-type': 'application/json', ...to.headers },
         body: text,
         signal: AbortSignal.timeout(300_000),
       });
@@ -59,6 +61,7 @@ export async function call({ provider, model, system, messages, tools, maxTokens
       });
       const u = raw.usage || {};
       const cached = (u.prompt_tokens_details && u.prompt_tokens_details.cached_tokens) || 0;
+      const apostille = to.base ? await sealOf(to.base, r) : undefined;
       return {
         request: body,
         raw,
@@ -70,6 +73,7 @@ export async function call({ provider, model, system, messages, tools, maxTokens
         httpRequestId: r.headers.get('x-request-id') || '',
         modelVersion: raw.model || model,
         usage: { in: (u.prompt_tokens || 0) - cached, out: u.completion_tokens || 0, cached, cacheWrite: 0 },
+        ...(apostille ? { apostille } : {}),
       };
     }
     last = Object.assign(Error(`${provider} ${r.status}: ${(raw.error && raw.error.message) || ''}`.slice(0, 400)), { status: r.status, raw });

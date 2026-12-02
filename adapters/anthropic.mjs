@@ -3,6 +3,7 @@
 // turned off on Opus 5.5, sampling parameters are rejected (so `temperature` is not sent), forced tool_choice is rejected (we use
 // auto). No server-side fallbacks: a fallback would answer with another model than the one under test; a refusal is returned as is.
 import { keyFor } from './keys.mjs';
+import { target, sealOf } from './apostille.mjs';
 
 const URL_ = 'https://api.anthropic.com/v1/messages';
 const RETRY = new Set([408, 409, 429, 500, 502, 503, 504, 529]);
@@ -37,13 +38,14 @@ export function buildRequest({ model, system, messages, tools, maxTokens, effort
 export async function call({ model, system, messages, tools, maxTokens, effort }) {
   const body = buildRequest({ model, system, messages, tools, maxTokens, effort });
   const text = JSON.stringify(body);
+  const to = target('anthropic', URL_, model);
   let last;
   for (let attempt = 0; attempt < 4; attempt++) {
     let r;
     try {
-      r = await fetch(URL_, {
+      r = await fetch(to.url, {
         method: 'POST',
-        headers: { 'x-api-key': keyFor('anthropic'), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        headers: { 'x-api-key': keyFor('anthropic'), 'anthropic-version': '2023-06-01', 'content-type': 'application/json', ...to.headers },
         body: text,
         signal: AbortSignal.timeout(300_000),
       });
@@ -51,6 +53,7 @@ export async function call({ model, system, messages, tools, maxTokens, effort }
     const raw = await r.json().catch(() => ({}));
     if (r.ok) {
       const u = raw.usage || {};
+      const apostille = to.base ? await sealOf(to.base, r) : undefined;
       return {
         request: body,
         raw,
@@ -62,6 +65,7 @@ export async function call({ model, system, messages, tools, maxTokens, effort }
         httpRequestId: r.headers.get('request-id') || '',
         modelVersion: raw.model,
         usage: { in: u.input_tokens || 0, out: u.output_tokens || 0, cached: u.cache_read_input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0 },
+        ...(apostille ? { apostille } : {}),
       };
     }
     last = Object.assign(Error(`anthropic ${r.status}: ${(raw.error && raw.error.message) || ''}`.slice(0, 400)), { status: r.status, raw });

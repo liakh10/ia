@@ -141,6 +141,67 @@ await check('egress: model gateways and localhost pass; anything else is refused
   ok(blocked.includes('example.com') && blocked.includes('example.org'));
 });
 
+await check('apostille (optional): unset = direct; set = the provider\'s sealed route + Apostille-Tab; the receipt lands in the assistant entry; the entry alone recomputes both commits; unsealed answers and routeless providers are refused', async () => {
+  const ap = await import('../../adapters/apostille.mjs');
+  const { Transcript } = await import('../harness/sandbox.mjs');
+  const http = await import('node:http');
+  const saved = { base: process.env.IA_APOSTILLE_BASE, tab: process.env.IA_APOSTILLE_TAB, key: process.env.ANTHROPIC_API_KEY };
+  process.env.ANTHROPIC_API_KEY = 'sk-test-dummy'; // never a real key to the mock
+  delete process.env.IA_APOSTILLE_BASE;
+  const d = ap.target('anthropic', 'https://api.anthropic.com/v1/messages', 'm');
+  eq(d.url, 'https://api.anthropic.com/v1/messages'); eq(d.base, null); eq(Object.keys(d.headers).length, 0);
+  // a mock gateway: commits the request the way CONTRACT §4 (Apostille) says, from the bytes it received, independently of revealOf
+  const salt = crypto.randomBytes(32);
+  const tag = (t, env) => sha256(Buffer.from(t), salt, Buffer.from(canon(env))).toString('hex');
+  const seen = [];
+  let sealIt = true;
+  const answer = { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [{ type: 'text', text: 'hi' }], stop_reason: 'end_turn', usage: { input_tokens: 3, output_tokens: 1 } };
+  const srv = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', c => (body += c));
+    req.on('end', () => {
+      seen.push({ url: req.url, tab: req.headers['apostille-tab'], key: req.headers['x-api-key'], version: req.headers['anthropic-version'] });
+      if (req.method === 'GET') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: 'AP1', notary: 'N', grade: 'B', program_id: 'P', seq: '0', index: 0, leaf: 'aa', promise_sig: 'bb', issue_slot: '7', receipt_hex: '01' })); return; }
+      const parsed = JSON.parse(body);
+      const reqC = tag('APOSTILLE-REQ-1', { v: 1, provider: 'anthropic', endpoint: 'anthropic.messages', model: parsed.model, headers: { 'anthropic-version': req.headers['anthropic-version'] }, query: {}, body: parsed });
+      const respC = tag('APOSTILLE-RESP-1', { v: 1, status: 200, body: answer });
+      res.writeHead(200, { 'content-type': 'application/json', ...(sealIt ? { 'apostille-id': 'AP1', 'apostille-salt': salt.toString('hex'), 'apostille-leaf': 'aa', 'apostille-request-commit': reqC, 'apostille-response-commit': respC, 'apostille-seq': '0', 'apostille-index': '0' } : {}) });
+      res.end(JSON.stringify(answer));
+    });
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  try {
+    process.env.IA_APOSTILLE_BASE = `http://127.0.0.1:${srv.address().port}/`;
+    process.env.IA_APOSTILLE_TAB = 'tab-token-1';
+    let refused = '';
+    try { ap.target('gateway', 'https://ai-gateway.vercel.sh/v1/chat/completions', 'x'); } catch (e) { refused = e.message; }
+    ok(/no sealed route for provider gateway/.test(refused), 'routeless provider refused');
+    eq(ap.target('google', 'x', 'gemini-3.8-flash').url, `http://127.0.0.1:${srv.address().port}/google/v1beta/models/gemini-3.8-flash:generateContent`);
+    const res = await anth.call({ model: 'claude-haiku-5-5', system: 's', messages: [{ role: 'user', text: 'go' }], tools: TOOLS, maxTokens: 50 });
+    eq(seen[0].url, '/anthropic/v1/messages'); eq(seen[0].tab, 'tab-token-1'); eq(seen[0].key, 'sk-test-dummy'); eq(seen[1].url, '/r/AP1');
+    eq(res.apostille.id, 'AP1'); eq(res.apostille.receipt_hex, '01'); eq(res.apostille.salt, salt.toString('hex')); eq(res.apostille.status, 200);
+    // the entry as the harness writes it (drive.mjs), read back from the file
+    const f = path.join(here, '.run', 'unit-apostille.jsonl');
+    const tx = new Transcript(f, { provider: 'anthropic', model: 'anthropic/claude-haiku-5-5' });
+    tx.add('assistant', { request: res.request, response: res.raw, text: res.text, apostille: res.apostille }, { requestId: res.requestId });
+    tx.add('assistant', { request: res.request, response: res.raw, text: res.text, apostille: undefined });
+    const [e0, e1] = fs.readFileSync(f, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+    ok(!('apostille' in e1.body), 'no field when unsealed');
+    const rv = ap.revealOf(e0);
+    eq(tag('APOSTILLE-REQ-1', rv.request), res.apostille.request_commit, 'request commit from the transcript');
+    eq(tag('APOSTILLE-RESP-1', rv.response), res.apostille.response_commit, 'response commit from the transcript');
+    eq(ap.revealOf(e1), null);
+    sealIt = false;
+    let unsealed = '';
+    try { await anth.call({ model: 'claude-haiku-5-5', system: 's', messages: [{ role: 'user', text: 'go' }], tools: TOOLS, maxTokens: 50 }); } catch (e) { unsealed = e.message; }
+    ok(/no Apostille-Id/.test(unsealed), 'unsealed answer refused');
+    fs.rmSync(f);
+  } finally {
+    srv.close();
+    for (const [k, v] of [['IA_APOSTILLE_BASE', saved.base], ['IA_APOSTILLE_TAB', saved.tab], ['ANTHROPIC_API_KEY', saved.key]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});
+
 await check('enrol MCP: 401 without the run token; initialize carries the system prompt; tools/list = the six harness tools; tools/call goes through the sandbox; the stdio bridge round-trips', async () => {
   const { serveEnrol } = await import('../../adapters/enrol/server.mjs');
   const { spawn } = await import('node:child_process');

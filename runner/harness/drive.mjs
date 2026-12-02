@@ -25,6 +25,7 @@ export async function driveModel(sb, { nudge, params, agentId }) {
     await sb.note('assistant', {
       request: res.request, response: res.raw, text: res.text, served_model: res.modelVersion, version_match: res.versionMatch,
       http_request_id: res.httpRequestId, usage: res.usage, usd: Number(res.usd.toFixed(6)),
+      apostille: res.apostille, // only when IA_APOSTILLE_BASE is set (CONTRACT §6); undefined is dropped by canon, so the entry is unchanged otherwise
     }, { requestId: res.requestId });
     messages.push({ role: 'assistant', native: res.message });
     if (res.stopReason === 'refusal') return sb.finish('refusal');
