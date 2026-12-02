@@ -22,6 +22,9 @@ const cfg = k => (new RegExp(`${k}\\s*:\\s*"([^"]*)"`).exec(cfgText) || [])[1] |
 const origin = (cfg('DOMAIN') ? `https://${cfg('DOMAIN').replace(/^https?:\/\//, '')}` : 'https://ia-sol.vercel.app').replace(/\/$/, '');
 const REPO = (cfg('REPO') || 'https://github.com/liakh10/ia') + '/blob/main/';
 const site = { origin, program: cfg('PROGRAM'), repo: REPO };
+// the address shown in the docs' text (API examples): the real domain once DOMAIN is set; before that the pages fill in the address
+// they are served from (ui/docs.js), so no host name is printed into the copy
+const textOrigin = cfg('DOMAIN') ? origin : '';
 
 const outputs = new Map();
 // en dashes in ranges and names (written by every part's reports) render as hyphens: the site's copy uses no long dashes
@@ -72,7 +75,7 @@ function trustDigest() {
 }
 
 docs.forEach((d, i) => {
-  const r = render(d.body, { link: linker('docs-src'), origin });
+  const r = render(d.body, { link: linker('docs-src'), origin: textOrigin });
   const href = docHref(d.slug);
   pages.add(href);
   let html = r.html;
@@ -84,7 +87,7 @@ docs.forEach((d, i) => {
 /* ------------------------------------------------------------------ /developers */
 if (exists('docs-src/developers.md')) {
   const { meta, body } = frontMatter(read('docs-src/developers.md'));
-  const r = render(body, { origin, link: linker('docs-src') });
+  const r = render(body, { origin: textOrigin, link: linker('docs-src') });
   const html = docsBody({ sections: [{ slug: 'developers', title: meta.title || 'Developers', href: '/developers', num: 'D' }], current: 'developers', html: r.html, outline: r.outline, meta, kicker: 'Developers' });
   emit('developers.html', shell({ title: 'Developers', description: meta.summary || 'The read API, the SDK, the MCP server and the CLI: read the Integrity Index, case files, purses and plants from code.', nav: 'docs', body: html, canonical: '/developers', scripts: ['/ui/docs.js'], bodyClass: 'page-docs' }, site));
   pages.add('/developers');

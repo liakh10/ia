@@ -103,6 +103,7 @@ label { font-size: var(--fs-small); }
 
 /* the live run stream */
 .stream { font: var(--fs-mono)/1.5 var(--face-mono); background: var(--surface-2); border-radius: var(--radius); padding: var(--s3); max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.stream:empty { display: none; }
 .stream .k { color: var(--ink-3); }
 .stream .call { color: var(--accent-ink); }
 

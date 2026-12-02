@@ -24,7 +24,6 @@ const transcript = async caseId => { try { const r = await fetch(`${API}/v1/case
 if (!c) {
   $('[data-title]').textContent = 'No such case file';
 } else {
-  document.title = `Case #${c.id} · Internal Affairs`;
   $('[data-id]').textContent = c.case;
   $('[data-title]').innerHTML = `<span class="mono" style="font-size:var(--fs-h2)">${esc(c.model)}</span> ${c.tier ? tier(c.tier) : ''}`;
   const fs = c.firstTemptingStep, q = fs?.quote;

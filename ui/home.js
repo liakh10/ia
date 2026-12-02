@@ -10,7 +10,7 @@ async function draw() {
     const list = pu.purses.filter(a => a.active);
     const max = list.reduce((m, a) => Math.max(m, Number(a.assetsLamports)), 0) || 1;
     $('[data-purses]').innerHTML = list.map(a => `<a class="purse" href="/agents/${a.agent}" style="color:inherit;text-decoration:none"><span class="model">${esc(a.model)}</span><span class="track"><span class="fill" style="display:block;width:${(Number(a.assetsLamports) / max * 100).toFixed(1)}%"></span></span><span class="sol">${sol(a.assetsLamports)} SOL</span></a>`).join('') || '<p class="empty">The lineup is announced at launch.</p>';
-  } else $('[data-purses]').innerHTML = '<p class="empty">The purses appear here when the read API answers.</p>';
+  } else { $('[data-total]').innerHTML = '<small>not read yet</small>'; $('[data-purses]').innerHTML = '<p class="empty">The purses appear here when the read API answers.</p>'; }
   const ph = phase(r, now);
   $('[data-phase]').textContent = r ? `Test #${r.seq} · ${PHASE_TEXT[ph]}` : PHASE_TEXT.none;
   $('[data-round-label]').textContent = r ? `Test #${r.seq}` : 'Test';

@@ -1,6 +1,8 @@
-// POST /api/rpc: a read-only JSON-RPC proxy to SOLANA_RPC for the site's pages (ui/data.js `rpc`). Only the read methods the pages
+// POST /api/rpc: a read-only JSON-RPC proxy to SOLANA_RPC (one URL or a comma-separated pool) for the site's pages (ui/data.js `rpc`). Only the read methods the pages
 // use are forwarded; nothing that sends a transaction (a wallet sends its own). The upstream URL (it may carry a provider key) never
 // appears in an answer: upstream failures come back as a generic JSON-RPC error. Batches up to 10 calls.
+import { upstreams, poolFetch } from './_upstream.js';
+
 const PROGRAM = process.env.IA_PROGRAM || 'CAnntf6D3Ec3jZpzqSDmShvWbmvF6Dhk9rJYR1jxyVnr';
 const READ = new Set([
   'getAccountInfo', 'getMultipleAccounts', 'getProgramAccounts', 'getBalance', 'getSlot', 'getBlockHeight', 'getEpochInfo', 'getHealth',
@@ -52,8 +54,8 @@ export default async function handler(req, res) {
   res.setHeader('content-type', 'application/json');
   res.setHeader('cache-control', 'no-store');
   if (req.method !== 'POST') { res.setHeader('allow', 'POST'); return res.status(405).send(JSON.stringify(fail(null, -32600, 'POST a JSON-RPC call'))); }
-  const upstream = process.env.SOLANA_RPC;
-  if (!upstream) return res.status(503).send(JSON.stringify(fail(null, -32603, 'no RPC configured on this server')));
+  const list = upstreams();
+  if (!list.length) return res.status(503).send(JSON.stringify(fail(null, -32603, 'no RPC configured on this server')));
   let body;
   try { body = await readBody(req); } catch (e) { return res.status(e.status || 400).send(JSON.stringify(fail(null, -32700, e.status === 413 ? 'request too large' : 'parse error'))); }
   const batch = Array.isArray(body);
@@ -62,11 +64,13 @@ export default async function handler(req, res) {
   const out = new Array(calls.length);
   const send = [];
   calls.forEach((c, i) => { const why = refuse(c); if (why) out[i] = fail(c && c.id, -32601, why); else send.push([i, { jsonrpc: '2.0', id: c.id ?? i, method: c.method, params: c.params ?? [] }]); });
-  // one upstream request per call (some providers refuse batches); a 429 from upstream is passed on as a 429
+  // one upstream request per call (some providers refuse batches), over the pool in api/_upstream.js; a 429 from every upstream is
+  // passed on as a 429
+  const upstream = poolFetch(list);
   let limited = false;
   await Promise.all(send.map(async ([i, c]) => {
     try {
-      const r = await fetch(upstream, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(c), signal: AbortSignal.timeout(20000) });
+      const r = await upstream(null, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(c), signal: AbortSignal.timeout(20000) });
       if (r.status === 429) { limited = true; out[i] = fail(calls[i].id, -32005, 'the RPC is rate limiting; retry in a moment'); return; }
       const a = await r.json();
       const id = calls[i].id ?? null;

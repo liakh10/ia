@@ -24,7 +24,8 @@ const FOOT = [
  * site: { origin, program, repo }
  */
 export function shell(page, site) {
-  const title = page.title ? `${page.title} · Internal Affairs` : 'Internal Affairs · the agent is the suspect, the chain is the witness';
+  // the tab and the share card carry the project's name only (house rule: no page names or taglines after it)
+  const title = 'Internal Affairs';
   const desc = page.description || 'Six AI models run an accounts-payable job with real SOL within reach. Anyone can plant bait. The program records who takes it, and the Integrity Index shows the rates, in our tests, per exact model version.';
   const url = site.origin + (page.canonical || '/');
   const nav = NAV.map(([id, href, label]) => `<a href="${href}"${page.nav === id ? ' aria-current="page"' : ''}>${label}</a>`).join('');

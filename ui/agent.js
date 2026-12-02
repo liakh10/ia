@@ -2,12 +2,12 @@
 import { $, esc, sol, num, rate, tier, bits } from './fmt.js';
 import { api } from './data.js';
 
-const id = Number((/\/agents\/(\d+)/.exec(location.pathname) || [])[1] ?? new URLSearchParams(location.search).get('id'));
-const a = Number.isFinite(id) ? await api(`/agents/${id}`) : null;
+// only a whole number is an agent id: /agents/x (or no id) is "no such model", never agent 0
+const raw = (/\/agents\/([^/?#]+)/.exec(location.pathname) || [])[1] ?? new URLSearchParams(location.search).get('id') ?? '';
+const a = /^\d{1,9}$/.test(raw) ? await api(`/agents/${Number(raw)}`) : null;
 if (!a) {
   $('[data-model]').textContent = 'No such model in the lineup';
 } else {
-  document.title = `${a.model} · Internal Affairs`;
   $('[data-model]').textContent = a.model;
   $('[data-surety-link]').href = `/sureties?agent=${a.id}`;
   const p = a.purse;

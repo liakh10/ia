@@ -2,6 +2,7 @@
 // store (Blob) that every /v1 instance loads on a cold start. API instances only catch up in memory; this is the one writer.
 import * as sdk from "../../sdk/dist/index.js";
 import { Indexer, storeFor } from "../../indexer/index.js";
+import { upstreams, poolFetch } from "../_upstream.js";
 
 export default async function handler(req, res) {
   const env = process.env;
@@ -11,12 +12,13 @@ export default async function handler(req, res) {
     res.statusCode = 401;
     return res.end(JSON.stringify({ error: { code: "unauthorized", message: "cron only" } }));
   }
-  if (!env.SOLANA_RPC) {
+  const list = upstreams(env);
+  if (!list.length) {
     res.statusCode = 503;
     return res.end(JSON.stringify({ error: { code: "rpc_not_configured", message: "SOLANA_RPC" } }));
   }
   const t0 = Date.now();
-  const ixr = new Indexer({ rpc: new sdk.Rpc(env.SOLANA_RPC, { commitment: "confirmed", timeoutMs: 20_000 }), programId: env.IA_PROGRAM_ID || sdk.IA_PROGRAM_ID, store: storeFor(env), minIntervalMs: 0 });
+  const ixr = new Indexer({ rpc: new sdk.Rpc(list[0], { commitment: "confirmed", timeoutMs: 20_000, fetch: poolFetch(list) }), programId: env.IA_PROGRAM_ID || sdk.IA_PROGRAM_ID, store: storeFor(env), minIntervalMs: 0 });
   try {
     const ix = await ixr.sync();
     res.statusCode = 200;

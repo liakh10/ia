@@ -12,7 +12,7 @@ export async function api(p, opts = {}) {
   try {
     const r = await fetch(`${API}/v1${p}`, { cache: 'no-store', ...opts });
     if (r.status === 404) return null;
-    if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+    if (!r.ok) { const e = (await r.json().catch(() => ({}))).error; throw Error(e?.message || (typeof e === 'string' ? e : '') || `HTTP ${r.status}`); }
     return await r.json();
   } catch (e) { if (opts.throws) throw e; console.warn('api', p, e.message); return null; }
 }

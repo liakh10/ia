@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import * as sdk from "../../sdk/dist/index.js";
 import { Indexer, storeFor, MemoryStore, BlobStore, toJson, fromJson } from "../../indexer/index.js";
+import { upstreams, poolFetch } from "../_upstream.js";
 
 export { sdk };
 
@@ -31,17 +32,18 @@ export function setBackends(b) {
 function programIdOf(env) {
   return env.IA_PROGRAM_ID || sdk.IA_PROGRAM_ID;
 }
-function rpcUrl(env) {
-  const u = env.SOLANA_RPC || env.RPC_URL;
-  if (!u) throw new HttpError(503, "rpc_not_configured", "the server has no Solana RPC configured (SOLANA_RPC)");
-  return u;
+// SOLANA_RPC may be a comma-separated pool: calls move to the next URL on 429, 5xx or a timeout (api/_upstream.js)
+function rpcFor(env, timeoutMs) {
+  const list = upstreams(env);
+  if (!list.length) throw new HttpError(503, "rpc_not_configured", "the server has no Solana RPC configured (SOLANA_RPC)");
+  return new sdk.Rpc(list[0], { commitment: "confirmed", timeoutMs, fetch: poolFetch(list) });
 }
 
 export function getClient(env = process.env) {
   if (injected?.client) return injected.client;
   if (!client) {
     client = new sdk.IaClient({
-      rpc: new sdk.Rpc(rpcUrl(env), { commitment: "confirmed", timeoutMs: 15_000 }),
+      rpc: rpcFor(env, 15_000),
       programId: programIdOf(env),
       // an operator who sets IA_PROGRAM_ID runs another deployment (a local validator) on purpose
       allowOtherDeployment: !!env.IA_PROGRAM_ID,
@@ -54,7 +56,7 @@ export function getIndexer(env = process.env) {
   if (injected?.indexer) return injected.indexer;
   if (!indexer) {
     indexer = new Indexer({
-      rpc: new sdk.Rpc(rpcUrl(env), { commitment: "confirmed", timeoutMs: 20_000 }),
+      rpc: rpcFor(env, 20_000),
       programId: programIdOf(env),
       store: storeFor(env),
       minIntervalMs: Number(env.IA_INDEX_INTERVAL_MS || 5_000),
