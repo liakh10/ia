@@ -108,16 +108,19 @@ test('ship: raw repository files are not served (ignored on upload, or removed b
 test('ship: the prune step removes the build inputs on Vercel only', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ia-prune-'));
   const put = f => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), 'x'); };
-  const all = ['site/build.mjs', 'docs-src/a.md', 'program/idl/ia.json', 'log/src/a.ts', 'replay/src/a.ts', 'registry/src/a.ts', 'registry/scripts/b.mjs', 'registry/tsconfig.json', 'reports/audit.md',
+  const all = ['site/build.mjs', 'docs-src/a.md', 'program/idl/ia.json', 'log/src/a.ts', 'replay/src/a.ts', 'registry/src/a.ts', 'registry/scripts/b.mjs', 'registry/tsconfig.json', 'registry/node_modules/esbuild/package.json', 'reports/audit.md',
     'reports/audit.html', 'registry/dist/ia-verifier.mjs', 'registry/idl/ia.json', 'registry/package.json', 'sdk/dist/index.js', 'indexer/index.js', 'mcp/core.js', 'api/rpc.js', 'ui/idl.json', 'index.html', 'config.js'];
   all.forEach(put);
-  assert.equal(prune(dir, { dry: true }).length, 9);
+  assert.equal(prune(dir, { dry: true }).length, 10);
   assert.ok(all.every(f => fs.existsSync(path.join(dir, f))), 'a dry run removed something');
   prune(dir);
-  assert.deepEqual(all.filter(f => fs.existsSync(path.join(dir, f))), all.slice(9));
+  assert.deepEqual(all.filter(f => fs.existsSync(path.join(dir, f))), all.slice(10));
   fs.rmSync(dir, { recursive: true, force: true });
   // run from the command line outside Vercel, even with the build flag, it removes nothing
   const env = { ...process.env }; delete env.VERCEL;
   assert.match(execFileSync('node', ['site/prune.mjs', '--after-build'], { cwd: ROOT, encoding: 'utf8', env }), /nothing removed/);
   assert.ok(fs.existsSync(path.join(ROOT, 'site/build.mjs')) && fs.existsSync(path.join(ROOT, 'docs-src/trust.md')));
+  // the bundle the functions load must not need the packages that are removed with its sources
+  assert.doesNotMatch(read('registry/package.json'), /@vercel\/blob/, 'registry/ now depends on @vercel/blob: keep registry/node_modules or move the dependency to the root');
+  assert.match(read('package.json'), /"@vercel\/blob"/);
 });

@@ -10,8 +10,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** build inputs only: the page sources and their build, the IDL the build copies to ui/, the verifier bundle's sources */
-export const PRUNE = ['site', 'docs-src', 'program', 'log', 'replay', 'registry/src', 'registry/scripts', 'registry/tsconfig.json'];
+/** build inputs only: the page sources and their build, the IDL the build copies to ui/, the verifier bundle's sources and the
+ *  packages it was built with (the bundle is self-contained; @vercel/blob, its one external, is the root package's) */
+export const PRUNE = ['site', 'docs-src', 'program', 'log', 'replay', 'registry/src', 'registry/scripts', 'registry/tsconfig.json', 'registry/node_modules'];
 /** in these directories only the sources go, the built pages stay */
 export const PRUNE_FILES = [['reports', /\.md$/]];
 
