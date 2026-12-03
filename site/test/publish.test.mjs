@@ -78,4 +78,5 @@ test('publish filter: commit subjects for /changelog', () => {
   assert.equal(filterCommit('fuzz: lifecycle fuzzer (rotation, spill, the whole closing path), IA-20 and IA-97 proven fixed; reports updated', ['IA-97']), 'fuzz: lifecycle fuzzer (rotation, spill), IA-20 proven fixed; reports updated');
   assert.equal(filterCommit('site: trust points (IA-13 runner key; IA-97 orphan fees at closing; known issues IA-04), CPI note', ['IA-97']), 'site: trust points (IA-13 runner key; known issues IA-04), CPI note');
   assert.equal(filterCommit('site: plant window closes on time; closed ledger wording'), 'site: plant window closes on time; closed ledger wording');
+  assert.equal(filterCommit('site: build-time publish filter for /reports (site/publish-filter.mjs); tests x2'), '');
 });

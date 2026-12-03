@@ -6,9 +6,9 @@
 //   markdown                    a section under such a heading goes whole; a topic in a heading or a label is struck; a table
 //                               column headed by it goes; table rows, list items (with their sub-items), code lines, clauses
 //                               and sentences that mention it are left out; in a list of things only the item goes.
-//   a commit subject            the same rules; a subject that opens on the topic is not listed.
+//   a commit subject            the same rules; a subject that opens on the topic, or on this filter, is not listed.
 // CLOSE_RE and ID_RE are the only site-specific parts.
-export const CLOSE_RE = /wind[- ]?downs?|winding down|close_(?:config|begin|agent|surety)|closing|post-close|clos(?:e|es|ed) the program|closed for good|closed (?:program|id)\b(?! ledger)|program closed|ClosingBegun|AgentClosed/i;
+export const CLOSE_RE = /wind[- ]?downs?|winding down|close_(?:config|begin|agent|surety)|closing|post-close|clos(?:e|es|ed) the program|closed for good|closed (?:program|id)\b(?! ledger)|program closed|ClosingBegun|AgentClosed|publish[- ]filter|left-out topic/i;
 /** what no built page may say (site/test/publish.test.mjs and build --check) */
 export const BAN_RE = new RegExp(`${CLOSE_RE.source}|shut ?down|sunset`, 'i');
 const ID_RE = /\b(?:IA|V)-\d{2}\b/;
