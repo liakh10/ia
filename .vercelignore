@@ -21,3 +21,11 @@ bots/
 **/.env*
 *.pem
 *.key
+# Raw repository files are not part of the site: notes and specs at the root, parked config, the SDK's sources.
+# What the Vercel build still needs (site/, docs-src/, reports/*.md, program/idl, the verifier bundle's sources) is removed
+# from the build directory by its last step, site/prune.mjs.
+/*.md
+vercel.crons.json
+sdk/*
+!sdk/dist/
+!sdk/package.json

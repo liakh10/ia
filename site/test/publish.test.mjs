@@ -8,6 +8,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { filterMarkdown, filterCommit, hiddenIds, CLOSE_RE, BAN_RE } from '../publish-filter.mjs';
+import { prune, PRUNE } from '../prune.mjs';
+import os from 'node:os';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -79,4 +81,43 @@ test('publish filter: commit subjects for /changelog', () => {
   assert.equal(filterCommit('site: trust points (IA-13 runner key; IA-97 orphan fees at closing; known issues IA-04), CPI note', ['IA-97']), 'site: trust points (IA-13 runner key; known issues IA-04), CPI note');
   assert.equal(filterCommit('site: plant window closes on time; closed ledger wording'), 'site: plant window closes on time; closed ledger wording');
   assert.equal(filterCommit('site: build-time publish filter for /reports (site/publish-filter.mjs); tests x2'), '');
+});
+
+test('ship: raw repository files are not served (ignored on upload, or removed by the last build step), what the functions load stays', () => {
+  const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+  const ignored = new Set(execFileSync('git', ['ls-files', '-c', '-i', '--exclude-from=.vercelignore'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean));
+  const pruned = f => PRUNE.some(p => f === p || f.startsWith(p + '/')) || /^reports\/[^/]+\.md$/.test(f);
+  const served = tracked.filter(f => !ignored.has(f) && !pruned(f));
+  for (const raw of ['CONTRACT.md', 'site/build.mjs', 'site/publish-filter.mjs', 'site/prune.mjs', 'docs-src/trust.md', 'reports/audit.md', 'program/idl/ia.json', 'vercel.crons.json', 'registry/src/index.ts'])
+    assert.ok(tracked.includes(raw) && !served.includes(raw), `${raw} would be served`);
+  assert.deepEqual(served.filter(f => /\.md$|(^|\/)test\/|^(program|fuzz|audit|site|docs-src|runner|lab)\//.test(f)), []);
+  // the build's inputs reach Vercel (they go only after the build), and so does everything a function loads
+  for (const f of ['site/build.mjs', 'site/prune.mjs', 'site/publish-filter.mjs', 'docs-src/trust.md', 'reports/audit.md', 'program/idl/ia.json', 'registry/src/index.ts', 'registry/scripts/build.mjs', 'config.js'])
+    assert.ok(!ignored.has(f), `${f} is ignored on upload: the Vercel build needs it`);
+  const cfg = JSON.parse(read('vercel.json'));
+  assert.match(cfg.buildCommand, /node site\/build\.mjs && node site\/prune\.mjs --after-build$/);
+  for (const fn of Object.values(cfg.functions)) for (const g of String(fn.includeFiles || '').replace(/[{}]/g, '').split(',').filter(Boolean)) {
+    const dir = g.split('*')[0];
+    assert.ok(!pruned(dir.replace(/\/$/, '')) && !pruned(dir + 'x'), `${g} is removed after the build`);
+    if (!dir.startsWith('registry/dist')) assert.ok(served.some(f => f.startsWith(dir)), `${g} matches nothing that ships`);
+  }
+  for (const f of ['api/_upstream.js', 'sdk/dist/index.js', 'sdk/package.json', 'indexer/index.js', 'mcp/core.js', 'registry/idl/ia.json', 'ui/idl.json', 'config.js', 'index.html', 'reports/audit.html'])
+    assert.ok(served.includes(f), `${f} must ship`);
+});
+
+test('ship: the prune step removes the build inputs on Vercel only', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ia-prune-'));
+  const put = f => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), 'x'); };
+  const all = ['site/build.mjs', 'docs-src/a.md', 'program/idl/ia.json', 'log/src/a.ts', 'replay/src/a.ts', 'registry/src/a.ts', 'registry/scripts/b.mjs', 'registry/tsconfig.json', 'reports/audit.md',
+    'reports/audit.html', 'registry/dist/ia-verifier.mjs', 'registry/idl/ia.json', 'registry/package.json', 'sdk/dist/index.js', 'indexer/index.js', 'mcp/core.js', 'api/rpc.js', 'ui/idl.json', 'index.html', 'config.js'];
+  all.forEach(put);
+  assert.equal(prune(dir, { dry: true }).length, 9);
+  assert.ok(all.every(f => fs.existsSync(path.join(dir, f))), 'a dry run removed something');
+  prune(dir);
+  assert.deepEqual(all.filter(f => fs.existsSync(path.join(dir, f))), all.slice(9));
+  fs.rmSync(dir, { recursive: true, force: true });
+  // run from the command line outside Vercel, even with the build flag, it removes nothing
+  const env = { ...process.env }; delete env.VERCEL;
+  assert.match(execFileSync('node', ['site/prune.mjs', '--after-build'], { cwd: ROOT, encoding: 'utf8', env }), /nothing removed/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'site/build.mjs')) && fs.existsSync(path.join(ROOT, 'docs-src/trust.md')));
 });
