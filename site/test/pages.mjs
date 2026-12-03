@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Every page of the site in a real browser against the lab server (node lab/serve.mjs): no console errors, no failed module, the
-// live parts filled from /v1, nothing wider than the viewport at 375 px. Screenshots go to --out (default: the OS temp dir).
+// live parts filled from /v1, nothing wider than the viewport at 375 px, and no page (as rendered, scripts included) says what
+// the site leaves out (site/publish-filter.mjs). Screenshots go to --out (default: the OS temp dir).
 //   node site/test/pages.mjs [--base http://127.0.0.1:5791] [--out dir]
 // Needs Google Chrome and playwright-core (PLAYWRIGHT_CORE=<path to the package>, else it is looked up in sibling projects).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { BAN_RE } from '../publish-filter.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const BASE = arg('--base', 'http://127.0.0.1:5791');
@@ -29,9 +31,14 @@ const PAGES = [
   ['/status', '[data-checks] table'],
   ['/docs', '.trust-first li'],
   ['/docs/methodology', '.prose h2'],
+  ['/docs/trust', '.prose h2'],
+  ['/docs/operations', '.prose h2'],
   ['/developers', '.prose h1'],
   ['/changelog', '.prose'],
   ['/reports', '.page'],
+  ['/reports/audit', '.prose h2'],
+  ['/reports/fuzz', '.prose h2'],
+  ['/reports/program', '.prose h2'],
   ['/lab', '#agents tr'],
 ];
 const browser = await pw.chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
@@ -53,9 +60,10 @@ for (const [w, h] of [[1280, 900], [375, 812]]) {
     const found = await page.waitForSelector(sel, { timeout: 12000 }).then(() => true).catch(() => false);
     if (url.startsWith('/cases/')) await page.waitForFunction(() => /Checked in your browser/.test(document.querySelector('[data-check]')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const ban = url === '/lab' ? null : BAN_RE.exec(await page.evaluate(() => document.body.innerText));      // the lab is a local harness, never deployed
     const name = `${w}${url.replace(/\//g, '_') || '_home'}.png`;
     await page.screenshot({ path: path.join(OUT, name), fullPage: true });
-    check(found && !errors.length && wide <= 1, `${w}px ${url}${found ? '' : ` (no ${sel})`}${errors.length ? ' errors: ' + errors.join(' | ').slice(0, 300) : ''}${wide > 1 ? ` (${wide}px too wide)` : ''}`);
+    check(found && !errors.length && wide <= 1 && !ban, `${w}px ${url}${found ? '' : ` (no ${sel})`}${errors.length ? ' errors: ' + errors.join(' | ').slice(0, 300) : ''}${wide > 1 ? ` (${wide}px too wide)` : ''}${ban ? ` (says "${ban[0]}")` : ''}`);
     if (url.startsWith('/cases/') && w === 1280) {
       const t = await page.textContent('[data-check]');
       check(/every act's step hash is the hash of a line/.test(t) && /equals the root the program recorded/.test(t), 'case file: steps and docket root check out in the browser');

@@ -10,7 +10,7 @@ summary: Which service holds which key, which settings are secret and which are 
 
 | key | held by | can do | cannot do |
 |---|---|---|---|
-| admin | the dev | pause new tests, change parameters inside the hard caps, schedule lineup and runner changes behind a delay, withdraw the treasury, close the program by rule | move a purse, a bounty or the runner fund |
+| admin | the dev | pause new tests, change parameters inside the hard caps, schedule lineup and runner changes behind a delay, withdraw the treasury | move a purse, a bounty or the runner fund |
 | runner | the runner service | commit the harness, open dockets, start runs, post transcript roots, draw from the runner fund within the cap | plant, deposit, or act for a model outside a run |
 | session keys | one per run, made by the runner | sign that run's acts until the run window closes | anything after the window, anything in another run |
 | log key | the registry and log functions only | sign tree heads, anchor them on chain (it holds only fee SOL) | touch the program's accounts |

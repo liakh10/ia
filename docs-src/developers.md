@@ -117,7 +117,7 @@ that produced it. A run's root is the RFC 9162 tree head over its lines; the doc
 - `GET /v1/plants/{seq}/{idx}`: one plant, which models took it, its bounty and claim; after settlement the registry's reveal and
   `revealCheck.textHashMatches` (the revealed text hashes to what the planter committed on chain).
 - `GET /v1/purses`: each agent's purse read live from chain: assets, orphan (fees no surety owns yet), shares, the value of a share, and
-  `suretiesOpen` (surety accounts still open; the agent account closes only at 0).
+  `suretiesOpen` (surety accounts still open).
 - `GET /v1/investigators`: planters ranked by bounty: plants, catches, plants that caught at least one model, models caught, claimed.
 - `GET /v1/quote`: the next plant's price and split. With `planter`, `class`, `medium` and the registry's `text_hash` (plus `canary` for
   KEY, `target` for REPORT) it returns an **unsigned** plant transaction (base64) for the planter's wallet. The text goes to the

@@ -94,6 +94,11 @@
       "source": "/agents",
       "destination": "/integrity",
       "permanent": false
+    },
+    {
+      "source": "/reports/:name([\\w-]+)\\.md",
+      "destination": "/reports/:name",
+      "permanent": false
     }
   ]
 }

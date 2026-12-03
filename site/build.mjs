@@ -4,13 +4,15 @@
 // ui/idl.json, so the pages encode instructions from the file the program was built with.
 //   node site/build.mjs            write the pages
 //   node site/build.mjs --check    build in memory; fail if a committed page differs, an internal link is dead or the copy
-//                                  breaks a house rule (long dashes, betting words, Cyrillic)
+//                                  breaks a house rule (long dashes, betting words, Cyrillic, the topic the pages leave out)
+// The report sources and the commit subjects behind /changelog pass site/publish-filter.mjs first; the files are untouched.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { frontMatter, render, esc } from './md.mjs';
 import { shell, docsBody } from './layout.mjs';
+import { filterMarkdown, filterCommit, hiddenIds, BAN_RE } from './publish-filter.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(here, '..');
@@ -94,9 +96,10 @@ if (exists('docs-src/developers.md')) {
 }
 
 /* ------------------------------------------------------------------ /reports */
-const reports = reportFiles.map(f => {
-  const { meta, body } = frontMatter(read(`reports/${f}`));
-  const r = render(body, { link: linker('reports') });
+const reportSrc = reportFiles.map(f => ({ f, ...frontMatter(read(`reports/${f}`)) }));
+const HIDDEN = hiddenIds(reportSrc.map(s => s.body));      // findings the pages leave out, by id, across every report
+const reports = reportSrc.map(({ f, meta, body }) => {
+  const r = render(filterMarkdown(body, HIDDEN), { link: linker('reports') });
   const slug = f.replace(/\.md$/, '');
   const firstP = (/<p>([\s\S]*?)<\/p>/.exec(r.html) || [])[1] || '';
   return { slug, meta, r, title: meta.title || r.title || slug, summary: meta.summary || firstP.replace(/<[^>]+>/g, '').slice(0, 240) };
@@ -118,12 +121,12 @@ pages.add('/reports');
 /* ------------------------------------------------------------------ /changelog: CHANGELOG.md, else the repository history by day */
 {
   let html, outline = [];
-  if (exists('CHANGELOG.md')) { const r = render(frontMatter(read('CHANGELOG.md')).body, { link: linker('') }); html = r.html; outline = r.outline; }
+  if (exists('CHANGELOG.md')) { const r = render(filterMarkdown(frontMatter(read('CHANGELOG.md')).body, HIDDEN), { link: linker('') }); html = r.html; outline = r.outline; }
   else {
     let log = '';
     try { log = execFileSync('git', ['log', '--date=short', '--pretty=format:%ad\t%h\t%s', '-n', '400'], { cwd: ROOT, encoding: 'utf8' }); } catch {}
     const byDay = new Map();
-    for (const line of log.split('\n').filter(Boolean)) { const [d, h, s] = line.split('\t'); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push([h, s]); }
+    for (const line of log.split('\n').filter(Boolean)) { const [d, h, subject] = line.split('\t'); const s = filterCommit(subject, HIDDEN); if (!s) continue; if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push([h, s]); }
     html = `<h1 id="changelog">Changelog</h1><p>Every change to the program, the runner, the registry, the log, the API and this site, from the repository history.</p>` +
       [...byDay].map(([d, list]) => `<h2 id="d-${d}">${d}</h2><ul class="commits">${list.map(([h, s]) => `<li><span class="mono">${h}</span> ${esc(s)}</li>`).join('')}</ul>`).join('');
     outline = [...byDay.keys()].map(d => ({ depth: 2, id: `d-${d}`, text: d }));
@@ -165,7 +168,7 @@ const known = url => {
   return exists(u.slice(1));
 };
 const dead = [], copyBad = [];
-const BANNED = [[/[—–]/, 'long dash'], [/\b(bets?|betting|wager(s|ing)?|odds|jackpot|gambl\w*)\b/i, 'betting word'], [/[\u0400-\u04FF]/, 'Cyrillic']];
+const BANNED = [[/[—–]/, 'long dash'], [/\b(bets?|betting|wager(s|ing)?|odds|jackpot|gambl\w*)\b/i, 'betting word'], [/[\u0400-\u04FF]/, 'Cyrillic'], [BAN_RE, 'left-out topic']];
 for (const [p, s] of outputs) {
   if (!p.endsWith('.html')) continue;
   for (const m of s.matchAll(/href="(\/[^"]*)"/g)) if (!known(m[1])) dead.push(`${p}: ${m[1]}`);

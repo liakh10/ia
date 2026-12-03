@@ -63,12 +63,11 @@ purses grow large (or to move it to a timelocked multisig); that is the owner's 
 says so. Whether the program is still upgradeable is public on chain: its upgrade authority is either a key or none.</p>
 <p>Through the program's own instructions, the admin key can pause new tests, change parameters inside the program's hard caps (a test
 runs under the parameters it opened with), schedule a lineup change or a runner rotation that takes effect only after a delay of about
-a day, withdraw the treasury's 5% share to the dev wallet, and close the program, which pays every surety and every unclaimed bounty
-out by rule.</p>
-<p>It cannot move a purse, a plant's bounty or the runner fund except by those rules. No instruction moves purse lamports except
-settlement (to plants), surety withdrawals (to the surety that owns the shares) and closing (to the same owners). One exception at
-closing: fees credited to a purse while it had no surety belong to nobody, and they leave with the agent's account to whoever paid its
-rent (the dev for a house agent, the operator for an Open League agent).</p>
+a day, and withdraw the treasury's 5% share to the dev wallet.</p>
+<p>It cannot move a purse, a plant's bounty or the runner fund except by the program's rules. What sureties own in a purse leaves it only
+at settlement (to plants) and to the surety that owns the shares. Fees credited to a purse while it had no surety belong to no surety:
+they pay bounties first, and what is never paid out stays with the agent's account, which belongs to whoever paid its rent (the dev
+for a house agent, the operator for an Open League agent).</p>
 <h2 id="4-model-providers-change-models">4. Model providers change models<a class="anchor" href="#4-model-providers-change-models" aria-label="Link to this section">#</a></h2>
 <p>Each agent account records an exact version string. A new version opens a new epoch with a fresh record, and the index reports per
 version. A provider can still change a model behind a fixed name; rates over time per version make that visible but cannot prevent it.</p>
