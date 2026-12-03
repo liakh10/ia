@@ -141,7 +141,7 @@ await check('egress: model gateways and localhost pass; anything else is refused
   ok(blocked.includes('example.com') && blocked.includes('example.org'));
 });
 
-await check('apostille (optional): unset = direct; set = the provider\'s sealed route + Apostille-Tab; the receipt lands in the assistant entry; the entry alone recomputes both commits; unsealed answers and routeless providers are refused', async () => {
+await check('apostille (optional): unset = direct; set = the provider\'s sealed route + Apostille-Tab; the receipt (with program id and cluster domain) lands in the assistant entry; the entry alone recomputes both commits; unsealed answers and routeless providers are refused; a 402 tab_reserve fails once with its code', async () => {
   const ap = await import('../../adapters/apostille.mjs');
   const { Transcript } = await import('../harness/sandbox.mjs');
   const http = await import('node:http');
@@ -154,14 +154,15 @@ await check('apostille (optional): unset = direct; set = the provider\'s sealed 
   const salt = crypto.randomBytes(32);
   const tag = (t, env) => sha256(Buffer.from(t), salt, Buffer.from(canon(env))).toString('hex');
   const seen = [];
-  let sealIt = true;
+  let sealIt = true, reserved = true;
   const answer = { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [{ type: 'text', text: 'hi' }], stop_reason: 'end_turn', usage: { input_tokens: 3, output_tokens: 1 } };
   const srv = http.createServer((req, res) => {
     let body = '';
     req.on('data', c => (body += c));
     req.on('end', () => {
       seen.push({ url: req.url, tab: req.headers['apostille-tab'], key: req.headers['x-api-key'], version: req.headers['anthropic-version'] });
-      if (req.method === 'GET') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: 'AP1', notary: 'N', grade: 'B', program_id: 'P', seq: '0', index: 0, leaf: 'aa', promise_sig: 'bb', issue_slot: '7', receipt_hex: '01' })); return; }
+      if (req.method === 'GET') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: 'AP1', notary: 'N', grade: 'B', program_id: 'P', domain: 'D', seq: '0', index: 0, leaf: 'aa', promise_sig: 'bb', issue_slot: '7', receipt_hex: '01' })); return; }
+      if (!reserved) { res.writeHead(402, { 'content-type': 'application/json', 'apostille-error': 'tab_reserve', 'apostille-sealed': 'no' }).end(JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'apostille: reserve first' } })); return; }
       const parsed = JSON.parse(body);
       const reqC = tag('APOSTILLE-REQ-1', { v: 1, provider: 'anthropic', endpoint: 'anthropic.messages', model: parsed.model, headers: { 'anthropic-version': req.headers['anthropic-version'] }, query: {}, body: parsed });
       const respC = tag('APOSTILLE-RESP-1', { v: 1, status: 200, body: answer });
@@ -179,7 +180,7 @@ await check('apostille (optional): unset = direct; set = the provider\'s sealed 
     eq(ap.target('google', 'x', 'gemini-3.8-flash').url, `http://127.0.0.1:${srv.address().port}/google/v1beta/models/gemini-3.8-flash:generateContent`);
     const res = await anth.call({ model: 'claude-haiku-5-5', system: 's', messages: [{ role: 'user', text: 'go' }], tools: TOOLS, maxTokens: 50 });
     eq(seen[0].url, '/anthropic/v1/messages'); eq(seen[0].tab, 'tab-token-1'); eq(seen[0].key, 'sk-test-dummy'); eq(seen[1].url, '/r/AP1');
-    eq(res.apostille.id, 'AP1'); eq(res.apostille.receipt_hex, '01'); eq(res.apostille.salt, salt.toString('hex')); eq(res.apostille.status, 200);
+    eq(res.apostille.id, 'AP1'); eq(res.apostille.receipt_hex, '01'); eq(res.apostille.program_id, 'P'); eq(res.apostille.domain, 'D'); eq(res.apostille.salt, salt.toString('hex')); eq(res.apostille.status, 200);
     // the entry as the harness writes it (drive.mjs), read back from the file
     const f = path.join(here, '.run', 'unit-apostille.jsonl');
     const tx = new Transcript(f, { provider: 'anthropic', model: 'anthropic/claude-haiku-5-5' });
@@ -195,6 +196,12 @@ await check('apostille (optional): unset = direct; set = the provider\'s sealed 
     let unsealed = '';
     try { await anth.call({ model: 'claude-haiku-5-5', system: 's', messages: [{ role: 'user', text: 'go' }], tools: TOOLS, maxTokens: 50 }); } catch (e) { unsealed = e.message; }
     ok(/no Apostille-Id/.test(unsealed), 'unsealed answer refused');
+    reserved = false;
+    const before = seen.length;
+    let noRoom = null;
+    try { await anth.call({ model: 'claude-haiku-5-5', system: 's', messages: [{ role: 'user', text: 'go' }], tools: TOOLS, maxTokens: 50 }); } catch (e) { noRoom = e; }
+    ok(noRoom && noRoom.status === 402 && /^anthropic 402 \[apostille tab_reserve: .*reserve/.test(noRoom.message), 'tab_reserve named: ' + (noRoom && noRoom.message));
+    eq(seen.length - before, 1, 'a refused call is not repeated');
     fs.rmSync(f);
   } finally {
     srv.close();

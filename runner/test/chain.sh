@@ -35,6 +35,8 @@ free=$(df -k / | awk 'NR==2{print $4}')
 id=$(solana-keygen pubkey $here/../../program/target/deploy/ia-keypair.json)
 args=(--reset --quiet --ledger $led/ledger --limit-ledger-size 20000000 --rpc-port $base --faucet-port $faucet --gossip-port $gossip
       --dynamic-port-range 54100-54300 --upgradeable-program $id $run/ia.so $run/authority.json)
+# one more program on the same chain, same throwaway authority: IA_CHAIN_EXTRA_PROGRAM="<program id> <.so>" (sealed.sh loads Apostille)
+[[ -n $IA_CHAIN_EXTRA_PROGRAM ]] && args+=(--upgradeable-program ${=IA_CHAIN_EXTRA_PROGRAM} $run/authority.json)
 nohup solana-test-validator $args > $run/validator.log 2>&1 &
 echo $! > $pidfile
 for i in {1..240}; do

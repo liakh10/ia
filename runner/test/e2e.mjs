@@ -8,7 +8,7 @@
 // recomputed from the file and the docket root equal the posted root; the scripted enrolled agent lands FLAGGED/CLEAN; no session key
 // held lamports; spend within the budget. Writes test/.run/result-e2e.txt and test/.run/e2e-summary.json.
 // With IA_APOSTILLE_BASE set (zsh runner/test/sealed.sh): every assistant entry carries an Apostille receipt; each one verifies offline
-// with @apostille/sdk from the transcript alone (leaf, promise, both commits recomputed from the entry), then inside the notary's signed
+// with @apostille/sdk (program id and cluster domain pinned) from the transcript alone (leaf, promise, both commits recomputed from the entry), then inside the notary's signed
 // head once the batch closes, and against the gateway's local batch files (root over leaves.bin = head root); the IA verifier's parseRun
 // gives the same run roots for the sealed transcripts.
 import fs from 'node:fs';
@@ -182,8 +182,8 @@ await check('apostille: every model turn carries a receipt; each verifies offlin
   const { revealOf, apostilleBase } = await import('../../adapters/apostille.mjs');
   const sdk = await import(process.env.IA_APOSTILLE_SDK || path.resolve(here, '../../../apostille/sdk/dist/index.js'));
   const verifier = await import(path.resolve(here, '../../registry/dist/ia-verifier.mjs'));
-  const programId = process.env.IA_APOSTILLE_PROGRAM;
-  ok(programId, 'IA_APOSTILLE_PROGRAM (the program id the notary signs into promises and heads) must be pinned');
+  const programId = process.env.IA_APOSTILLE_PROGRAM, domain = process.env.IA_APOSTILLE_DOMAIN;
+  ok(programId && domain, 'IA_APOSTILLE_PROGRAM and IA_APOSTILLE_DOMAIN (the program id and the cluster genesis hash the notary signs into promises and heads) must be pinned');
   const base = apostilleBase();
   const notary = (await (await fetch(base + '/notary')).json()).notary;
   for (const d of summary.dockets.filter(d => !d.model.startsWith('enrol/'))) for (const r of d.runs) {
@@ -192,10 +192,14 @@ await check('apostille: every model turn carries a receipt; each verifies offlin
     for (const e of jsonl.split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(e => e.kind === 'assistant')) {
       const a = e.body.apostille;
       ok(a && a.id && a.receipt_hex, `agent ${d.agent} run ${r.run} entry ${e.i}: no receipt`);
-      eq(a.notary, notary, 'notary'); eq(a.program_id, programId, 'program id in the view');
-      const view = { id: a.id, notary: a.notary, program_id: programId, receipt_hex: a.receipt_hex, leaf: a.leaf, promise_sig: a.promise_sig, issue_slot: a.issue_slot, head: null, proof: null };
-      const v = await sdk.verifyBundle(sdk.toBundle(view, programId), { programId, reveal: revealOf(e) });
+      eq(a.notary, notary, 'notary'); eq(a.program_id, programId, 'program id in the view'); eq(a.domain, domain, 'cluster domain in the view');
+      const view = { id: a.id, notary: a.notary, program_id: a.program_id, domain: a.domain, receipt_hex: a.receipt_hex, leaf: a.leaf, promise_sig: a.promise_sig, issue_slot: a.issue_slot, head: null, proof: null };
+      const v = await sdk.verifyBundle(sdk.toBundle(view, programId, domain), { programId, domain, reveal: revealOf(e) });
       ok(v.ok && v.level === 'promised', `offline ${a.id}: ${v.level} ${JSON.stringify(v.checks.filter(c => !c.ok))}`);
+      if (!sealed.length) { // the promise is bound to this cluster: the same receipt under mainnet's domain must not verify
+        const w = await sdk.verifyBundle(sdk.toBundle({ ...view, domain: sdk.MAINNET_DOMAIN }, programId, sdk.MAINNET_DOMAIN), { programId, domain: sdk.MAINNET_DOMAIN });
+        ok(!w.ok && w.checks.some(c => c.name === 'promise signature' && !c.ok), 'a promise for this chain verified under another cluster domain');
+      }
       for (const n of ['request matches request_commit', 'response matches response_commit', 'promise signature', 'leaf hash']) ok(v.checks.some(c => c.name === n && c.ok), `${a.id}: ${n}`);
       ok(!v.summary.upstream_error, 'upstream error flag');
       if (process.env.IA_APOSTILLE_TAB) ok(v.summary.tab, 'the call was metered on the tab');
@@ -215,7 +219,7 @@ await check('apostille: every model turn carries a receipt; each verifies offlin
       await new Promise(x => setTimeout(x, 1000));
     }
     eq(view.receipt_hex, s.a.receipt_hex, 'receipt bytes in the transcript = the notary\'s');
-    const v = await sdk.verifyBundle(sdk.toBundle(view, programId), { programId, reveal: revealOf(s.entry) });
+    const v = await sdk.verifyBundle(sdk.toBundle(view, programId, domain), { programId, domain, reveal: revealOf(s.entry) });
     ok(v.ok && v.level === 'included', `included ${s.a.id}: ${v.level} ${JSON.stringify(v.checks.filter(c => !c.ok))}`);
     s.seq = view.head.seq; s.root = view.head.root;
     // the local batch: the notary's files, read directly
@@ -226,7 +230,7 @@ await check('apostille: every model turn carries a receipt; each verifies offlin
     eq(hs.length, head.size, 'leaves in the batch');
     eq(sdk.toHex(await sdk.merkleRoot(hs)), head.root, 'root over leaves.bin = head root');
     eq(sdk.toHex(hs[s.a.index]), s.a.leaf, 'the leaf at its index');
-    ok(await sdk.verifyHead({ programId, notary, batchSeq: BigInt(head.seq), size: head.size, root: head.root, firstAfterSlot: BigInt(head.first_after_slot), lastAfterSlot: BigInt(head.last_after_slot), signature: head.head_sig }), 'head signature');
+    ok(await sdk.verifyHead({ programId, domain, notary, batchSeq: BigInt(head.seq), size: head.size, root: head.root, firstAfterSlot: BigInt(head.first_after_slot), lastAfterSlot: BigInt(head.last_after_slot), signature: head.head_sig }), 'head signature');
   }
   const ids = new Set(sealed.map(s => s.a.id));
   eq(ids.size, sealed.length, 'one receipt per turn');

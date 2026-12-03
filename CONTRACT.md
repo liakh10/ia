@@ -225,6 +225,8 @@ turn without a tool call before reporting, the harness sends one fixed reminder 
 of the Apostille receipt for that call (`adapters/apostille.mjs`; `revealOf(entry)` rebuilds the committed envelopes from the entry).
 Entries without it are unchanged byte for byte (canon drops the undefined field); the log and replay hash lines as they are, so roots
 need no side file.
+2026-12-03 (runner): `body.apostille` gains `domain` (the cluster genesis hash the notary signed for, Apostille canon v2); a verifier
+pins program id and domain itself. Still additive and optional.
 
 ## §7 The plant registry (owner: registry; consumers: site, MCP, runner)
 - `POST /api/plant/quote` `{round, class, medium, text, target?}` → `{text_hash, canary?: pubkey, price, index, filter: "ok"}`

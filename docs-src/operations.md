@@ -45,17 +45,18 @@ switch it on:
 | setting | kind | meaning |
 |---|---|---|
 | `IA_APOSTILLE_BASE` | public: the gateway's base URL | unset: models are called directly and nothing changes. Set: every Anthropic, OpenAI, Google, xAI and OpenRouter call goes to that provider's sealed route on the gateway; a provider without one is refused, and an answer without a receipt ends the run as a provider error |
-| `IA_APOSTILLE_TAB` | secret: a tab token | sent as `Apostille-Tab`, so the calls are metered on that tab |
+| `IA_APOSTILLE_TAB` | secret: a tab token | sent as `Apostille-Tab`, so the calls are metered on that tab. The token is bound to one program and one cluster. A notary serves a tab only inside what it has reserved of the tab's deposit on chain, so before the first call the operator fetches the notary's signed reservation from the gateway and submits it (any fee payer can); without it the gateway refuses the call before anything reaches the provider |
 
-With it on, each `assistant` entry of a transcript carries `body.apostille`: the receipt id, the notary, the salt, the batch place, the
-leaf, the notary's signed promise and the receipt bytes. The entry already holds the exact request and the exact answer, so anyone with
-the published transcript recomputes both commitments and checks them against the receipt with `@apostille/sdk`, then checks the
-receipt inside the notary's signed batch head at `<gateway>/r/<id>`. Transcripts without the field stay valid; the run roots are
+With it on, each `assistant` entry of a transcript carries `body.apostille`: the receipt id, the notary, the program id and the cluster
+the promise was signed for, the salt, the batch place, the leaf, the notary's signed promise and the receipt bytes. The entry already holds the exact request and the exact answer, so anyone with
+the published transcript recomputes both commitments and checks them against the receipt with `@apostille/sdk` (pinning the program id
+and the cluster yourself, not taking them from the file), then checks the receipt inside the notary's signed batch head at
+`<gateway>/r/<id>`. Transcripts without the field stay valid; the run roots are
 computed the same way over whatever each line holds.
 
 What a receipt proves depends on the notary's grade: a Grade B notary signs with the operator's server key and proves only that this
-server saw the exchange; Grade A keeps its key inside an attested confidential VM. Status: tested end to end on a local validator with a
-lab gateway (Grade B) and real model calls; not yet switched on for published tests. This page will say so when it is.
+server saw the exchange; Grade A keeps its key inside an attested confidential VM. Status: tested end to end on a local validator (the
+notary and the tab on that chain, a lab gateway, Grade B) with real model calls; not yet switched on for published tests. This page will say so when it is.
 
 ## Scheduled jobs
 

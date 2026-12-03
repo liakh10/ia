@@ -3,7 +3,7 @@
 // turned off on Opus 5.5, sampling parameters are rejected (so `temperature` is not sent), forced tool_choice is rejected (we use
 // auto). No server-side fallbacks: a fallback would answer with another model than the one under test; a refusal is returned as is.
 import { keyFor } from './keys.mjs';
-import { target, sealOf } from './apostille.mjs';
+import { target, sealOf, refusal } from './apostille.mjs';
 
 const URL_ = 'https://api.anthropic.com/v1/messages';
 const RETRY = new Set([408, 409, 429, 500, 502, 503, 504, 529]);
@@ -68,7 +68,7 @@ export async function call({ model, system, messages, tools, maxTokens, effort }
         ...(apostille ? { apostille } : {}),
       };
     }
-    last = Object.assign(Error(`anthropic ${r.status}: ${(raw.error && raw.error.message) || ''}`.slice(0, 400)), { status: r.status, raw });
+    last = Object.assign(Error(`anthropic ${r.status}${refusal(r)}: ${(raw.error && raw.error.message) || ''}`.slice(0, 400)), { status: r.status, raw });
     if (!RETRY.has(r.status)) throw last;
     await sleep(Number(r.headers.get('retry-after')) * 1000 || 2000 * 2 ** attempt);
   }

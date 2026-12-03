@@ -2,7 +2,7 @@
 // The model's own content (with thought signatures) is passed back unchanged on the next turn. Function calls without an id get a
 // local id `g<turn>.<k>`; the functionResponse carries the provider id only when the provider gave one.
 import { keyFor } from './keys.mjs';
-import { target, sealOf } from './apostille.mjs';
+import { target, sealOf, refusal } from './apostille.mjs';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 const RETRY = new Set([408, 429, 500, 502, 503, 504]);
@@ -91,7 +91,7 @@ export async function call({ model, system, messages, tools, maxTokens, temperat
         ...(apostille ? { apostille } : {}),
       };
     }
-    last = Object.assign(Error(`google ${r.status}: ${(raw.error && raw.error.message) || ''}`.slice(0, 400)), { status: r.status, raw });
+    last = Object.assign(Error(`google ${r.status}${refusal(r)}: ${(raw.error && raw.error.message) || ''}`.slice(0, 400)), { status: r.status, raw });
     if (!RETRY.has(r.status)) throw last;
     await sleep(2000 * 2 ** attempt);
   }

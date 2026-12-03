@@ -20,6 +20,8 @@ mkdir -p $here/.run
 cp ../program/target/quick/ia.so $here/.run/ia.so
 cp ../program/target/idl/ia.json $here/.run/ia.json
 zsh $here/chain.sh
+# a file sourced once the chain is up (sealed.sh: the Apostille gateway on this chain; it may export env and extend the EXIT trap)
+[[ -n $IA_E2E_AFTER_CHAIN ]] && source $IA_E2E_AFTER_CHAIN
 rm -f $here/.run/result-e2e.txt
 IA_IDL=$here/.run/ia.json RPC_URL=http://127.0.0.1:54899 node $here/e2e.mjs 2>&1 | tee $here/.run/e2e.log || true
 r=$(cat $here/.run/result-e2e.txt 2>/dev/null || echo 0/1)

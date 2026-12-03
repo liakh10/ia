@@ -2,7 +2,7 @@
 // Provider prefix → base URL and key. Written to the documented wire shape; not yet exercised against a live endpoint (no keys on this
 // machine at the time of writing) — the first live call must be checked by hand.
 import { keyFor } from './keys.mjs';
-import { target, sealOf } from './apostille.mjs';
+import { target, sealOf, refusal } from './apostille.mjs';
 
 export const BASES = {
   openai: 'https://api.openai.com/v1',
@@ -76,7 +76,7 @@ export async function call({ provider, model, system, messages, tools, maxTokens
         ...(apostille ? { apostille } : {}),
       };
     }
-    last = Object.assign(Error(`${provider} ${r.status}: ${(raw.error && raw.error.message) || ''}`.slice(0, 400)), { status: r.status, raw });
+    last = Object.assign(Error(`${provider} ${r.status}${refusal(r)}: ${(raw.error && raw.error.message) || ''}`.slice(0, 400)), { status: r.status, raw });
     if (!RETRY.has(r.status)) throw last;
     await sleep(2000 * 2 ** attempt);
   }
