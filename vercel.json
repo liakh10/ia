@@ -20,7 +20,11 @@
       "maxDuration": 30,
       "includeFiles": "{registry/dist/**,registry/idl/**}"
     },
-    "api/plant/[...path].js": {
+    "api/plant/quote.js": {
+      "maxDuration": 60,
+      "includeFiles": "{registry/dist/**,registry/idl/**}"
+    },
+    "api/plant/crank.js": {
       "maxDuration": 60,
       "includeFiles": "{registry/dist/**,registry/idl/**}"
     },
@@ -37,6 +41,10 @@
       "includeFiles": "{registry/dist/**,registry/idl/**}"
     },
     "api/log/[...path].js": {
+      "maxDuration": 30,
+      "includeFiles": "{registry/dist/**,registry/idl/**}"
+    },
+    "api/log/transcript/index.js": {
       "maxDuration": 30,
       "includeFiles": "{registry/dist/**,registry/idl/**}"
     },
