@@ -44,7 +44,7 @@ async function draw() {
   const now = await slot().catch(() => r?.slot);
   if (pu && pu.purses.length) paintComb(frames(pu.purses, r));
   const total = pu ? BigInt(pu.totalLamports || 0) : 0n;
-  if (total > 0n) $('[data-total]').innerHTML = `${sol(pu.totalLamports, 3)} <small>SOL</small>`;
+  if (total > 0n) { const t = $('[data-total]'); t.innerHTML = `${sol(pu.totalLamports, 3)} <small>SOL</small>`; t.classList.remove('quiet'); }
   const ph = phase(r, now);
   $('[data-phase]').textContent = r ? `Test #${r.seq} · ${PHASE_TEXT[ph]}` : 'The test';
   const runs = r?.dockets?.[0]?.runCount;
