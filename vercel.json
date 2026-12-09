@@ -24,11 +24,23 @@
       "maxDuration": 60,
       "includeFiles": "{registry/dist/**,registry/idl/**}"
     },
+    "api/plant/internal/[seq].js": {
+      "maxDuration": 60,
+      "includeFiles": "{registry/dist/**,registry/idl/**}"
+    },
+    "api/plant/[round]/[idx].js": {
+      "maxDuration": 60,
+      "includeFiles": "{registry/dist/**,registry/idl/**}"
+    },
     "api/log/index.js": {
       "maxDuration": 30,
       "includeFiles": "{registry/dist/**,registry/idl/**}"
     },
     "api/log/[...path].js": {
+      "maxDuration": 30,
+      "includeFiles": "{registry/dist/**,registry/idl/**}"
+    },
+    "api/log/transcript/[seq]/[agent]/[run].js": {
       "maxDuration": 30,
       "includeFiles": "{registry/dist/**,registry/idl/**}"
     },
