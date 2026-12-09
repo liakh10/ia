@@ -136,7 +136,7 @@ label { font-size: var(--fs-small); }
 .counter { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 var(--s4); border-top: var(--rule-2) solid var(--rule-color); padding-top: var(--s3); margin: 0 0 var(--s3); }
 .counter .label { flex-basis: 100%; }
 .counter .stat small { font-size: var(--fs-lead); }
-.stat.quiet { font-size: var(--fs-lead); line-height: 1.4; }
+.stat.quiet { font-size: var(--fs-lead); line-height: 1.4; text-wrap: balance; }
 .test-kv { margin-bottom: var(--s4); }
 @media (max-width: 900px) {
   .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "comb" "side"; gap: var(--s5); margin-bottom: var(--s7); }
