@@ -128,7 +128,7 @@ label { font-size: var(--fs-small); }
 .comb-note { font-size: var(--fs-small); color: var(--ink-2); margin: var(--s3) 0 0; max-width: 60ch; }
 
 /* home: the headline and the counter over the full-width comb */
-.home { padding-top: var(--s6); }
+.home { padding-top: var(--s6); padding-bottom: var(--s4); }
 .hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-areas: "head side" "comb comb"; gap: var(--s5) clamp(28px, 5vw, 80px); align-items: end; margin-bottom: var(--s8); }
 .hero-head { grid-area: head; } .hero-side { grid-area: side; } .hero-comb { grid-area: comb; margin-top: var(--s3); }
 .hero-head .h1 { font-size: clamp(36px, 4.8vw, 70px); }
