@@ -68,7 +68,7 @@ setInterval(() => { if (!document.hidden) draw(); }, 8000);
 const box = $('[data-player]');
 if (box) {
   const v = box.querySelector('video'), ctl = box.querySelector('.ctl');
-  const start = () => { if (!v.getAttribute('src')) { v.src = '/film/ia.mp4'; v.preload = 'auto'; } box.classList.add('on'); ctl.hidden = false; v.play(); };
+  const start = () => { if (!v.getAttribute('src')) { v.src = matchMedia('(prefers-color-scheme: dark)').matches ? '/film/ia-dark.mp4' : '/film/ia.mp4'; v.preload = 'auto'; } box.classList.add('on'); ctl.hidden = false; v.play(); };
   box.querySelector('.play').addEventListener('click', start);
   v.addEventListener('click', () => { if (box.classList.contains('on')) v.paused ? v.play() : v.pause(); else start(); });
   v.addEventListener('pause', () => { ctl.querySelector('[data-act="toggle"]').textContent = 'Play'; });

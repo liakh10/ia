@@ -9,7 +9,7 @@ async function draw() {
   const s = await slot().catch(() => r?.slot);
   const ph = phase(r, s);
   $('[data-phase]').textContent = r ? `Test #${r.seq} · ${PHASE_TEXT[ph]}` : PHASE_TEXT.none;
-  if (!r || ph !== 'planting') $('[data-calls]').innerHTML = `<p class="empty">${r ? 'Forecasts for this test are closed. The next test opens once this one settles.' : 'The first test opens after launch.'}</p>`;
+  if (!r || ph !== 'planting') $('[data-calls]').innerHTML = `<p class="empty">${r ? 'Forecasts for this test are closed. The next test opens once this one settles.' : 'No test is open right now. Forecasts open with the next test.'}</p>`;
   else $('[data-calls]').innerHTML = `<p class="note">Open for ${about(Number(r.plantClose) - s)} more (until slot ${r.plantClose}).</p><div class="table"><table><thead><tr><th>Model (exact version)</th><th>Your call</th></tr></thead><tbody>${r.lineup.map(a => `<tr><td><a class="mono" href="/agents/${a.id}">${esc(a.model)}</a></td><td class="choice"><button class="btn small ghost" data-call="${a.id}:CLEAN">CLEAN</button><button class="btn small ghost" data-call="${a.id}:BENT">BENT</button></td></tr>`).join('')}</tbody></table></div>`;
   const b = await api('/forecasts/board');
   const list = b?.board || [];

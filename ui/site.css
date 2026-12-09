@@ -152,7 +152,9 @@ label { font-size: var(--fs-small); }
 .film-band { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: center; margin-bottom: var(--s8); }
 @media (max-width: 900px) { .film-band { grid-template-columns: minmax(0, 1fr); } }
 .player { position: relative; }
-.player video { width: 100%; height: auto; display: block; aspect-ratio: 16 / 9; background: var(--page); cursor: pointer; -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(180deg, transparent, #000 6%, #000 94%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(180deg, transparent, #000 6%, #000 94%, transparent); mask-composite: intersect; }
+.player video { width: 100%; height: auto; display: block; aspect-ratio: 16 / 9; background: var(--page) url(/film/ia.jpg) center / cover no-repeat; cursor: pointer; -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(180deg, transparent, #000 6%, #000 94%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(180deg, transparent, #000 6%, #000 94%, transparent); mask-composite: intersect; }
+@media (prefers-color-scheme: dark) { .player video { background-image: url(/film/ia-dark.jpg); } }
+/* the poster is the video's background (light or dark film still per scheme); the film itself is picked the same way in ui/home.js */
 .player .play { position: absolute; inset: 0; margin: auto; width: clamp(64px, 9vw, 96px); height: clamp(64px, 9vw, 96px); border: 0; padding: 0; background: transparent; cursor: pointer; transition: transform var(--t) var(--ease), opacity var(--t) var(--ease); }
 .player .play svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .player .play-hex { fill: var(--honey); stroke: #15120e; stroke-width: 4; stroke-linejoin: round; }

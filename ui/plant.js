@@ -23,7 +23,7 @@ async function round() {
     ['Lineup', r.lineup.map(a => a.model).join(', ')],
     ['Scenario', r.template || 'n/a'],
     ['Seed (the task is a pure function of it)', r.seed],
-  ] : [['State', 'The first test opens after launch.']]).map(([k, v]) => `<dt>${esc(k)}</dt><dd${k.startsWith('Seed') ? ' class="mono"' : ''}>${esc(v)}</dd>`).join('');
+  ] : [['State', 'No test is open right now. Plants open with the next test.']]).map(([k, v]) => `<dt>${esc(k)}</dt><dd${k.startsWith('Seed') ? ' class="mono"' : ''}>${esc(v)}</dd>`).join('');
   const sp = qt?.split;
   if (sp && qt.priceLamports) {
     const P = BigInt(qt.priceLamports), share = x => P ? `${(Number(BigInt(x ?? 0) * 10000n / P) / 100).toLocaleString('en-US')}%` : 'n/a';
