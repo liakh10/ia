@@ -211,7 +211,12 @@ label { font-size: var(--fs-small); }
 .foot-links { font-size: var(--fs-small); }
 .foot-facts { max-width: var(--max); margin: var(--s6) auto 0; display: grid; gap: var(--s2); font-size: var(--fs-small); border-top: var(--rule) solid rgba(245, 238, 220, .18); padding-top: var(--s4); }
 .foot-facts div { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s3); }
-.foot-facts dt { color: #b8a98c; } .foot-facts dd { margin: 0; overflow-wrap: anywhere; }
+.foot-facts dt { color: #b8a98c; } .foot-facts dd { margin: 0; min-width: 0; }
+/* a long id on one line, the middle truncated (layout.mjs midCopy); click copies the full value */
+.mid { display: inline-flex; max-width: 100%; min-width: 0; background: none; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; font-family: var(--face-mono); white-space: nowrap; cursor: copy; text-align: left; }
+.mid-head { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mid-tail { flex: none; }
+.mid:hover, .mid:focus-visible { color: #f3c04a; }
 .foot-note { max-width: var(--max); margin: var(--s4) auto 0; color: #b8a98c; font-size: var(--fs-label); }
 
 /* docs */

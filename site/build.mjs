@@ -160,6 +160,13 @@ for (const p of APP) {
 }
 if (exists('program/idl/ia.json')) emit('ui/idl.json', read('program/idl/ia.json'));
 
+/* ------------------------------------------------------------------ robots.txt and sitemap.xml (kept by site/prune.mjs) */
+// every page the build wrote, except the not-found page and the two templates behind /cases/:id and /agents/:id (filled by script)
+const NOT_LISTED = new Set(['/404', '/case', '/agent']);
+const listed = [...pages].filter(u => !NOT_LISTED.has(u)).sort();
+emit('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${listed.map(u => `  <url><loc>${esc(origin + (u === '/' ? '/' : u))}</loc></url>`).join('\n')}\n</urlset>\n`);
+emit('robots.txt', `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /v1\nDisallow: /mcp\nDisallow: /lab\n\nSitemap: ${origin}/sitemap.xml\n`);
+
 /* ------------------------------------------------------------------ checks: links and copy */
 const known = url => {
   const u = url.split('#')[0].split('?')[0].replace(/\/$/, '') || '/';
@@ -174,6 +181,18 @@ for (const [p, s] of outputs) {
   for (const m of s.matchAll(/href="(\/[^"]*)"/g)) if (!known(m[1])) dead.push(`${p}: ${m[1]}`);
   const text = s.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ');
   for (const [re, what] of BANNED) { const m = re.exec(text); if (m && !(what === 'betting word' && /no betting|not a wager|never a wager|no odds|without odds|no wagers|not betting|takes a wager|no house/i.test(text.slice(Math.max(0, m.index - 40), m.index + 40)))) copyBad.push(`${p}: ${what} "${text.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ').trim()}"`); }
+}
+
+// the CSP in vercel.json allows connections to this origin only: an API, RPC or STREAM origin set in config.js must be in its connect-src
+{
+  let csp = '';
+  try { csp = (JSON.parse(read('vercel.json')).headers || []).flatMap(h => h.headers).find(h => h.key === 'Content-Security-Policy')?.value || ''; } catch {}
+  const connect = (/connect-src ([^;]*)/.exec(csp) || [, ''])[1].split(/\s+/);
+  for (const k of ['API', 'RPC', 'STREAM']) {
+    const v = cfg(k); if (!/^(https?|wss?):\/\//.test(v)) continue;
+    const o = new URL(v).origin;
+    if (!connect.includes(o)) copyBad.push(`vercel.json: config.js ${k} is ${o}, which the Content-Security-Policy connect-src does not allow`);
+  }
 }
 
 let changed = 0;

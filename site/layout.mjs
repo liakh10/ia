@@ -23,6 +23,10 @@ const FOOT = [
  * page: { title, description, nav, body, scripts, bodyClass, canonical, noindex, head }
  * site: { origin, program, repo }
  */
+/** a long address on one line: the middle gives way to an ellipsis when the line is short (375 px), the last six characters stay;
+ *  the full value is the button's title and what it copies */
+const midCopy = (v, label) => v ? `<button type="button" class="mid mono" data-copy="${esc(v)}" data-copy-label="${esc(label)}" title="${esc(v)}" aria-label="Copy ${esc(v)}"><span class="mid-head">${esc(v.slice(0, -6))}</span><span class="mid-tail">${esc(v.slice(-6))}</span></button>` : '';
+
 export function shell(page, site) {
   // the tab and the share card carry the project's name only (house rule: no page names or taglines after it)
   const title = 'Internal Affairs';
@@ -80,7 +84,7 @@ ${page.body}
     ${FOOT.map(([h, links]) => `<div><h2>${h}</h2><ul>${links.map(([href, label]) => `<li><a href="${href}"${/^https?:/.test(href) ? ' rel="noopener" target="_blank"' : ''}>${label}</a></li>`).join('')}</ul></div>`).join('')}
   </div>
   <dl class="foot-facts">
-    <div><dt>Program</dt><dd class="mono">${esc(site.program)}</dd></div>
+    <div><dt>Program</dt><dd>${midCopy(site.program, 'Program id copied')}</dd></div>
   </dl>
   <p class="foot-note">Rates are from our tests, per exact model version, with 95% intervals and every run published. Agents act only inside a closed program ledger against addresses we own; real SOL moves only at settlement, by rule. Forecasts are free.</p>
 </footer>
