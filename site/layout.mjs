@@ -38,7 +38,13 @@ export function shell(page, site) {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(url)}">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/ui/brand/icon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/ui/brand/apple-touch-icon.png">
+<meta name="theme-color" content="#faeedb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1610" media="(prefers-color-scheme: dark)">
+<link rel="preload" href="/ui/fonts/kanit-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/ui/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/ui/tokens.css">
 <link rel="stylesheet" href="/ui/site.css">
 <meta property="og:type" content="website">
@@ -46,7 +52,13 @@ export function shell(page, site) {
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(url)}">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="${esc(site.origin)}/ui/brand/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(desc)}">
+<meta name="twitter:image" content="${esc(site.origin)}/ui/brand/og.jpg">
 ${page.noindex ? '<meta name="robots" content="noindex">\n' : ''}${page.head || ''}
 <script src="/config.js"></script>
 <script type="module" src="/ui/app.js"></script>
@@ -55,7 +67,7 @@ ${scripts}
 <body class="${esc(page.bodyClass || '')}" data-page="${esc(page.nav || '')}">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
-  <a class="brand" href="/" aria-label="Internal Affairs, home"><span class="brand-mark" aria-hidden="true">IA</span><span class="brand-name">Internal Affairs</span></a>
+  <a class="brand" href="/" aria-label="Internal Affairs, home"><img class="brand-mark" src="/ui/brand/mark.png" width="32" height="32" alt=""><span class="brand-name">Internal Affairs</span></a>
   <nav class="nav" id="nav" aria-label="Main">${nav}</nav>
   <div class="top-end"><button class="btn small ghost" type="button" data-wallet hidden>Connect</button><button class="menu" type="button" aria-expanded="false" aria-controls="nav"><span class="menu-bars"></span><span class="sr">Menu</span></button></div>
 </header>

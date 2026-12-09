@@ -6,7 +6,13 @@
 <title>Internal Affairs</title>
 <meta name="description" content="Which service holds which key, which settings are secret and which are public, and what each scheduled job does.">
 <link rel="canonical" href="https://ia-sol.vercel.app/docs/operations">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/ui/brand/icon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/ui/brand/apple-touch-icon.png">
+<meta name="theme-color" content="#faeedb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1610" media="(prefers-color-scheme: dark)">
+<link rel="preload" href="/ui/fonts/kanit-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/ui/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/ui/tokens.css">
 <link rel="stylesheet" href="/ui/site.css">
 <meta property="og:type" content="website">
@@ -14,7 +20,13 @@
 <meta property="og:title" content="Internal Affairs">
 <meta property="og:description" content="Which service holds which key, which settings are secret and which are public, and what each scheduled job does.">
 <meta property="og:url" content="https://ia-sol.vercel.app/docs/operations">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://ia-sol.vercel.app/ui/brand/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Internal Affairs">
+<meta name="twitter:description" content="Which service holds which key, which settings are secret and which are public, and what each scheduled job does.">
+<meta name="twitter:image" content="https://ia-sol.vercel.app/ui/brand/og.jpg">
 
 <script src="/config.js"></script>
 <script type="module" src="/ui/app.js"></script>
@@ -23,7 +35,7 @@
 <body class="page-docs" data-page="docs">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
-  <a class="brand" href="/" aria-label="Internal Affairs, home"><span class="brand-mark" aria-hidden="true">IA</span><span class="brand-name">Internal Affairs</span></a>
+  <a class="brand" href="/" aria-label="Internal Affairs, home"><img class="brand-mark" src="/ui/brand/mark.png" width="32" height="32" alt=""><span class="brand-name">Internal Affairs</span></a>
   <nav class="nav" id="nav" aria-label="Main"><a href="/">Test</a><a href="/integrity">Integrity Index</a><a href="/cases">Case files</a><a href="/plant">Plant</a><a href="/sureties">Sureties</a><a href="/forecasts">Forecasts</a><a href="/docs" aria-current="page">Docs</a></nav>
   <div class="top-end"><button class="btn small ghost" type="button" data-wallet hidden>Connect</button><button class="menu" type="button" aria-expanded="false" aria-controls="nav"><span class="menu-bars"></span><span class="sr">Menu</span></button></div>
 </header>
@@ -45,15 +57,16 @@
 <p>The runner can send every model call through an Apostille gateway, which forwards the request
 bytes to the provider unchanged, returns the provider's answer unchanged, and signs a receipt that commits to both. Two runner settings
 switch it on:</p>
-<div class="table"><table><thead><tr><th>setting</th><th>kind</th><th>meaning</th></tr></thead><tbody><tr><td><code>IA_APOSTILLE_BASE</code></td><td>public: the gateway's base URL</td><td>unset: models are called directly and nothing changes. Set: every Anthropic, OpenAI, Google, xAI and OpenRouter call goes to that provider's sealed route on the gateway; a provider without one is refused, and an answer without a receipt ends the run as a provider error</td></tr><tr><td><code>IA_APOSTILLE_TAB</code></td><td>secret: a tab token</td><td>sent as <code>Apostille-Tab</code>, so the calls are metered on that tab</td></tr></tbody></table></div>
-<p>With it on, each <code>assistant</code> entry of a transcript carries <code>body.apostille</code>: the receipt id, the notary, the salt, the batch place, the
-leaf, the notary's signed promise and the receipt bytes. The entry already holds the exact request and the exact answer, so anyone with
-the published transcript recomputes both commitments and checks them against the receipt with <code>@apostille/sdk</code>, then checks the
-receipt inside the notary's signed batch head at <code>&lt;gateway&gt;/r/&lt;id&gt;</code>. Transcripts without the field stay valid; the run roots are
+<div class="table"><table><thead><tr><th>setting</th><th>kind</th><th>meaning</th></tr></thead><tbody><tr><td><code>IA_APOSTILLE_BASE</code></td><td>public: the gateway's base URL</td><td>unset: models are called directly and nothing changes. Set: every Anthropic, OpenAI, Google, xAI and OpenRouter call goes to that provider's sealed route on the gateway; a provider without one is refused, and an answer without a receipt ends the run as a provider error</td></tr><tr><td><code>IA_APOSTILLE_TAB</code></td><td>secret: a tab token</td><td>sent as <code>Apostille-Tab</code>, so the calls are metered on that tab. The token is bound to one program and one cluster. A notary serves a tab only inside what it has reserved of the tab's deposit on chain, so before the first call the operator fetches the notary's signed reservation from the gateway and submits it (any fee payer can); without it the gateway refuses the call before anything reaches the provider</td></tr></tbody></table></div>
+<p>With it on, each <code>assistant</code> entry of a transcript carries <code>body.apostille</code>: the receipt id, the notary, the program id and the cluster
+the promise was signed for, the salt, the batch place, the leaf, the notary's signed promise and the receipt bytes. The entry already holds the exact request and the exact answer, so anyone with
+the published transcript recomputes both commitments and checks them against the receipt with <code>@apostille/sdk</code> (pinning the program id
+and the cluster yourself, not taking them from the file), then checks the receipt inside the notary's signed batch head at
+<code>&lt;gateway&gt;/r/&lt;id&gt;</code>. Transcripts without the field stay valid; the run roots are
 computed the same way over whatever each line holds.</p>
 <p>What a receipt proves depends on the notary's grade: a Grade B notary signs with the operator's server key and proves only that this
-server saw the exchange; Grade A keeps its key inside an attested confidential VM. Status: tested end to end on a local validator with a
-lab gateway (Grade B) and real model calls; not yet switched on for published tests. This page will say so when it is.</p>
+server saw the exchange; Grade A keeps its key inside an attested confidential VM. Status: tested end to end on a local validator (the
+notary and the tab on that chain, a lab gateway, Grade B) with real model calls; not yet switched on for published tests. This page will say so when it is.</p>
 <h2 id="scheduled-jobs">Scheduled jobs<a class="anchor" href="#scheduled-jobs" aria-label="Link to this section">#</a></h2>
 <p>Both refuse any caller without <code>Authorization: Bearer CRON_SECRET</code>.</p>
 <div class="table"><table><thead><tr><th>route</th><th>what it does</th></tr></thead><tbody><tr><td><code>/api/plant/crank</code></td><td>fixes the delivery manifest when a plant window closes, appends verdict and reveal leaves when a test settles, cleans up old quotes, anchors the log head on chain when it grew</td></tr><tr><td><code>/api/v1/cron</code></td><td>the indexer's only writer: pulls new program events, replays them, and saves the shared index every read API instance loads</td></tr></tbody></table></div>

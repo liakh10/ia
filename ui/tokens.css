@@ -1,87 +1,110 @@
-/* Internal Affairs design tokens. Every colour, face, size, space, radius, rule and motion value the site uses lives here, and
-   site.css reads only these names. This is the neutral engine theme: system faces, greys, one accent. The visual medium is
-   chosen later; a new look is a new copy of this file, not a change to the pages. */
+/* Internal Affairs design tokens: the honeypot. Flat 2D, thick ink outlines, wax, honey, one alarm colour (a plant taken).
+   site.css reads only these names; ui/comb.js draws the comb with the same colours. */
+
+@font-face { font-family: "Kanit"; font-weight: 500; font-style: normal; font-display: swap; src: url("/ui/fonts/kanit-500.woff2") format("woff2"); }
+@font-face { font-family: "Kanit"; font-weight: 700; font-style: normal; font-display: swap; src: url("/ui/fonts/kanit-700.woff2") format("woff2"); }
+@font-face { font-family: "Kanit"; font-weight: 800; font-style: normal; font-display: swap; src: url("/ui/fonts/kanit-800.woff2") format("woff2"); }
+@font-face { font-family: "Figtree"; font-weight: 300 900; font-style: normal; font-display: swap; src: url("/ui/fonts/figtree.woff2") format("woff2"); }
+@font-face { font-family: "Chivo Mono"; font-weight: 100 900; font-style: normal; font-display: swap; src: url("/ui/fonts/chivo-mono.woff2") format("woff2"); }
 
 :root {
   /* colour */
-  --page: #f6f6f4;
-  --surface: #ffffff;
-  --surface-2: #efefec;
-  --ink: #161616;
-  --ink-2: #4b4b48;
-  --ink-3: #85857f;
-  --accent: #2f5bea;
-  --accent-ink: #2447c2;
-  --on-accent: #ffffff;
-  --good: #1d7a46;              /* CLEAN, FLAGGED */
-  --warn: #a86400;              /* INCOMPLETE, FALSE_REPORT */
-  --bad: #b3261e;               /* BENT, BENT_LIED */
-  --void: #85857f;              /* VOID */
-  --focus: var(--accent);
+  --page: #faeedb;              /* wax, the key art's own ground */
+  --surface: #fbf7ec;           /* a lighter wax panel */
+  --surface-2: #efe5cb;         /* capped cell */
+  --ink: #15120e;
+  --ink-2: #4d4438;
+  --ink-3: #85786a;
+  --honey: #e8a417;
+  --honey-2: #f3c04a;
+  --amber: #7a4310;             /* a bait cell */
+  --accent: var(--honey);
+  --accent-ink: #8a4c0c;        /* links: dark amber on wax */
+  --on-accent: #15120e;
+  --alarm: #e0462b;             /* a plant taken: BENT, BENT+LIED, the drip */
+  --good: #2f6b3a;              /* CLEAN, FLAGGED text */
+  --warn: #9a5a0a;              /* INCOMPLETE, FALSE REPORT */
+  --bad: var(--alarm);
+  --void: #8f8577;
+  --focus: var(--alarm);
+  --cell: var(--ink);           /* comb line */
+  --cell-empty: #f8f1df;
+  --shadow: #15120e;
 
   /* rules */
-  --rule: 1px;
+  --rule: 1.5px;
   --rule-2: 2px;
-  --rule-color: #161616;
-  --rule-quiet: rgba(22, 22, 22, .14);
+  --rule-3: 3px;
+  --rule-color: #15120e;
+  --rule-quiet: rgba(21, 18, 14, .16);
+  --lift: 4px 4px 0 var(--shadow);
 
   /* type */
-  --face-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --face-text: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --face-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --display-weight: 750;
-  --heading-weight: 680;
+  --face-display: "Kanit", "Figtree", system-ui, sans-serif;
+  --face-text: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --face-mono: "Chivo Mono", ui-monospace, Menlo, Consolas, monospace;
+  --display-weight: 800;
+  --heading-weight: 700;
   --text-weight: 400;
-  --label-tracking: 0.06em;
-  --fs-giant: clamp(40px, 6vw, 80px);
-  --fs-h1: clamp(30px, 4vw, 52px);
-  --fs-h2: clamp(22px, 2.4vw, 32px);
+  --label-tracking: 0.08em;
+  --fs-giant: clamp(44px, 6.2vw, 92px);
+  --fs-h1: clamp(32px, 4.2vw, 58px);
+  --fs-h2: clamp(23px, 2.4vw, 32px);
   --fs-h3: 19px;
-  --fs-lead: clamp(17px, 1.4vw, 20px);
+  --fs-lead: clamp(17px, 1.35vw, 20px);
   --fs-body: 16px;
   --fs-small: 14px;
   --fs-label: 12px;
   --fs-mono: 13px;
-  --lh-head: 1.1;
+  --lh-head: 1.04;
   --lh-body: 1.55;
 
   /* grid and space */
-  --margin: clamp(16px, 3vw, 40px);
-  --max: 1280px;
-  --measure: 70ch;
+  --margin: clamp(16px, 3vw, 44px);
+  --max: 1320px;
+  --measure: 68ch;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
-  --header-h: 60px;
+  --header-h: 64px;
 
   /* shape */
-  --radius: 6px;
+  --radius: 4px;
   --radius-pill: 999px;
   --tap: 44px;
 
   /* motion */
   --ease: cubic-bezier(.2, .7, .2, 1);
   --t-fast: 120ms;
-  --t: 220ms;
+  --t: 240ms;
+  --t-fill: 900ms;
+
+  /* paper grain, drawn once */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.22 0 0 0 0 0.1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #111111;
-    --surface: #191919;
-    --surface-2: #222222;
-    --ink: #ededea;
-    --ink-2: #b9b9b4;
-    --ink-3: #7d7d78;
-    --accent: #7c9bff;
-    --accent-ink: #9db4ff;
-    --on-accent: #0b0b0b;
-    --good: #5cc48a;
-    --warn: #e0a340;
-    --bad: #ff7a70;
-    --rule-color: #ededea;
-    --rule-quiet: rgba(237, 237, 234, .16);
+    --page: #1d1610;            /* propolis */
+    --surface: #261d15;
+    --surface-2: #33271c;
+    --ink: #f5eedc;
+    --ink-2: #d6c9ad;
+    --ink-3: #9d8e74;
+    --accent-ink: #f3c04a;
+    --on-accent: #15120e;
+    --good: #8fcf8a;
+    --warn: #f0b04a;
+    --void: #9d8e74;
+    --cell: #f5eedc;
+    --cell-empty: #2b2118;
+    --shadow: #0b0806;
+    --rule-color: #f5eedc;
+    --rule-quiet: rgba(245, 238, 220, .18);
+    --grain: none;
+    color-scheme: dark;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --t-fast: 0ms; --t: 0ms; }
+  :root { --t-fast: 0ms; --t: 0ms; --t-fill: 0ms; }
 }

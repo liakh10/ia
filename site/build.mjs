@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { frontMatter, render, esc } from './md.mjs';
 import { shell, docsBody } from './layout.mjs';
 import { filterMarkdown, filterCommit, hiddenIds, BAN_RE } from './publish-filter.mjs';
+import { combHTML } from '../ui/comb.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(here, '..');
@@ -154,10 +155,9 @@ const APP = [
 for (const p of APP) {
   const src = path.join(here, 'pages', `${p.file}.html`);
   if (!fs.existsSync(src)) continue;
-  emit(p.out, shell({ ...p, body: fs.readFileSync(src, 'utf8'), canonical: p.url }, site));
+  emit(p.out, shell({ ...p, body: fs.readFileSync(src, 'utf8').replace('<!--COMB-->', combHTML(6)), canonical: p.url }, site));
   pages.add(p.url);
 }
-emit('favicon.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="5" fill="none" stroke="#161616" stroke-width="3"/><text x="16" y="21" font-family="ui-monospace,Menlo,monospace" font-size="12" font-weight="700" text-anchor="middle" fill="#161616">IA</text></svg>\n');
 if (exists('program/idl/ia.json')) emit('ui/idl.json', read('program/idl/ia.json'));
 
 /* ------------------------------------------------------------------ checks: links and copy */

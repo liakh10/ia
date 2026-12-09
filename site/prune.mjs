@@ -4,7 +4,7 @@
 // directory; what never has to reach Vercel at all is in .vercelignore.
 //   node site/prune.mjs --after-build    on Vercel (VERCEL=1)        : remove the paths below
 //   node site/prune.mjs                  anywhere else: print what would go and remove nothing
-// Kept: the built pages, ui/, config.js, favicon.svg, api/ and what its functions load (sdk/dist, indexer, mcp, registry/dist,
+// Kept: the built pages, ui/, config.js, favicon.ico, film/, api/ and what its functions load (sdk/dist, indexer, mcp, registry/dist,
 // registry/idl, node_modules).
 import fs from 'node:fs';
 import path from 'node:path';

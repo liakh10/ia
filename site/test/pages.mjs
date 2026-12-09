@@ -20,7 +20,7 @@ const pw = (() => {
 })();
 
 const PAGES = [
-  ['/', '[data-purses] .purse'],
+  ['/', '[data-comb] .frame[data-agent]'],
   ['/integrity', '[data-models] table'],
   ['/cases', '[data-list] table'],
   ['/plant', '[data-round] dd'],

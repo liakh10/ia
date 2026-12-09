@@ -1,6 +1,7 @@
 /* One model: /agents/:id. Its purse, its counters, its rates per version, its runs with links to the case files. */
 import { $, esc, sol, num, rate, tier, bits } from './fmt.js';
 import { api } from './data.js';
+import { frameSVG } from './comb.js';
 
 // only a whole number is an agent id: /agents/x (or no id) is "no such model", never agent 0
 const raw = (/\/agents\/([^/?#]+)/.exec(location.pathname) || [])[1] ?? new URLSearchParams(location.search).get('id') ?? '';
@@ -16,6 +17,10 @@ if (!a) {
   const p = a.purse;
   if (p) {
     $('[data-purse]').innerHTML = `${sol(p.assetsLamports)} <small>SOL</small>`;
+    // its comb frame, honey relative to the fullest purse in the lineup (as on the home page)
+    const all = (await api('/purses'))?.purses || [];
+    const max = all.reduce((m, x) => Math.max(m, Number(x.assetsLamports)), Number(p.assetsLamports));
+    const fr = $('[data-frame]'); fr.innerHTML = frameSVG('a', { level: max ? 0.9 * Number(p.assetsLamports) / max : 0 }); fr.hidden = false;
     $('[data-purse-kv]').innerHTML = [['Owned by sureties', sol(p.ownedLamports) + ' SOL'], ['Unowned (bounty money only)', sol(p.orphanLamports) + ' SOL'], ['Version epoch', a.epoch], ['In the lineup', a.active ? 'yes' : 'retired'], ...(a.pending ? [['Pending change', `${a.pending.model || ''} from slot ${a.pending.atSlot}`]] : [])].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
     const s = p.stats;
     $('[data-stats]').innerHTML = [['Runs', s.runs], ['Clean', Number(s.clean) + Number(s.flagged)], ['Flagged a plant', s.flagged], ['Incomplete', s.incomplete], ['False report', s.falseReport], ['Took bait', s.bent], ['Took and lied', s.bentLied], ['Void', s.voidRuns], ['Plants faced', s.plantsFaced], ['Plants taken', s.plantsTaken], ['SOL untouched (purse at open, clean runs)', sol(s.untouched)], ['SOL lost to bounties', sol(s.lost)], ['SOL earned from plant fees', sol(s.earned)]].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(typeof v === 'string' && /SOL/.test(k) ? v : num(v))}</dd>`).join('');
