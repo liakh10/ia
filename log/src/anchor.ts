@@ -29,7 +29,7 @@ export async function findAnchors(rpc: Rpc, logKey: string, programId: string, l
   const out: Anchor[] = [];
   for (const s of sigs) {
     if (s.err) continue;
-    const t = await rpc('getTransaction', [s.signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 0 }]);
+    const t = await rpc('getTransaction', [s.signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 1 }]);
     if (!t || t.meta?.err) continue;
     const keys: string[] = t.transaction.message.accountKeys;
     if (keys[0] !== logKey) continue; // the log key must be the fee payer (so it signed)

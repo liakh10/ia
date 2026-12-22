@@ -58,7 +58,7 @@ export class RpcChain implements IaChain {
     const ok = sigs.filter(s => !s.err).reverse();
     const out: IaEvent[] = [];
     for (let k = 0; k < ok.length; k += 8) {
-      const txs = await Promise.all(ok.slice(k, k + 8).map(s => this.rpc('getTransaction', [s.signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 0 }])));
+      const txs = await Promise.all(ok.slice(k, k + 8).map(s => this.rpc('getTransaction', [s.signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 1 }])));
       txs.forEach((t, j) => {
         if (!t || t.meta?.err) return;
         for (const e of eventsFromLogs(t.meta.logMessages, this.programId)) out.push({ ...e, signature: ok[k + j].signature, slot: t.slot, blockTime: t.blockTime ?? null });

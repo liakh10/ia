@@ -1,12 +1,12 @@
 {
   "bundle": "registry/dist/ia-verifier.mjs",
-  "sha256": "dfdc8f6acd741207d198b9c38fd5ce369846bbdd4be934a1062c02f4be6c834e",
+  "sha256": "2cdbc45f003922406301bc2ee29ae460c42223525e0fe5659d1c07aa25add69e",
   "bytes": 294087,
   "esbuild": "0.28.2",
   "node": "v20",
   "lockfileSha256": "6c9172ec3c8d542dc4f12fccc2aede962cfcf25a8d41937426ddc19a41c6401f",
   "sources": {
-    "log/src/anchor.ts": "4dcf9e50a39b38e77fcabecfd8b54c71eaecd19590e54dc5e0a23b7cf56f3259",
+    "log/src/anchor.ts": "f72fb433fdc910b0ababc2c7ac1660ef95556f3355a184338b68ef67574ddd24",
     "log/src/codec.ts": "e07bb86fab59d8d24ea7939bb15a5438d2d2b878851448d31c0d3244cf2f8fad",
     "log/src/jcs.ts": "220a0534306e3dd2352cdb5b56b30ae193ff2bb48b5cf6a9aee5a6cfcc74a0d2",
     "log/src/keys.ts": "ac0c85505f207c277be5ba7cc5bd198b34f08477fb3d6c90ee9f4bda5c76a3c9",
@@ -20,7 +20,7 @@
     "registry/idl/ia.json": "4a3c09ff11475f4330d5c1411f194fbce031a855a2eeca93b5ff682105b1fefd",
     "registry/src/app.ts": "82aa2f2150364627d724e39d6ab1e4c1bca67eef7da9cf1038c14a2cdede0844",
     "registry/src/auth.ts": "d4e068d422c6b61d4c10ab49d565b7254b4b9589f39b61d9464322928bc7b778",
-    "registry/src/chain.ts": "da625b76d6d63f6686c53ed68f45ae838fb9338b51f4ffbd5696182280094bd2",
+    "registry/src/chain.ts": "0b2e012d26626b740e71413aff34c422ac93e5c61f16507eb413f123b4aac6c7",
     "registry/src/filter.ts": "649ed11b29b1745c4d10990506b3ed06a8852204f6fe7fb32c57f2e9115f40ea",
     "registry/src/idl.ts": "f4473623058f4bbe1bd9accebe40d4d2d87c7a140a5a9b5795c118f77321d313",
     "registry/src/index.ts": "b2fb8dc497b393e940a0eac6ac7558ee60d2a4d13eb9422335e9805013ea872e",
