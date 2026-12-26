@@ -7,8 +7,12 @@
 # and the first reservation (402 tab_reserve, then GET /reserve + reserve through @apostille/sdk). e2e.mjs then runs with
 # IA_APOSTILLE_BASE / IA_APOSTILLE_TAB, and its apostille check verifies every receipt with the SDK, program id and domain pinned.
 # Everything started here is stopped by e2e.sh's EXIT trap (gateway first, then the validator; the lock is released).
-#   zsh runner/test/sealed.sh        (IA_E2E_MODELS default: anthropic/claude-haiku-5-5,enrol/scripted-careful-1)
+#   zsh runner/test/sealed.sh --paid (IA_E2E_MODELS default: anthropic/claude-haiku-5-5,enrol/scripted-careful-1)
+# Only real model calls can be sealed, so without --paid there is nothing to run: it says so, opens no key and starts nothing.
 set -e
+if [[ " $* " != *" --paid "* ]]; then echo "SKIPPED: sealing the runner's model calls needs real calls. With them: zsh runner/test/sealed.sh --paid, at most \$0.30 a day. No key was opened, nothing was started"; exit 0; fi
+export IA_BUDGET_USD=0.3 IA_APOSTILLE_BUDGET_USD=0.3
+echo "PAID RUN: Claude Haiku, at most \$0.30 a day (the adapters' budget guard and the gateway's own refuse a call that could pass it)"
 here=${0:A:h}
 sol=${here:h:h:h}
 ap=$sol/apostille
@@ -28,9 +32,9 @@ export IA_SEALED_RUN=$run IA_SEALED_AP=$ap IA_APOSTILLE_PORT=$port
 export IA_CHAIN_EXTRA_PROGRAM="$id $here/.run/apostille.so" IA_E2E_AFTER_CHAIN=$here/sealed-gateway.sh
 export ANTHROPIC_API_KEY="$(<$HOME/.config/anthropic/api_key)"
 export IA_E2E_MODELS=${IA_E2E_MODELS:-anthropic/claude-haiku-5-5,enrol/scripted-careful-1}
-export IA_BUDGET_AGENT=${IA_BUDGET_AGENT:-ia-dogfood} IA_BUDGET_USD=${IA_BUDGET_USD:-0.3}
+export IA_BUDGET_AGENT=${IA_BUDGET_AGENT:-ia-dogfood}
 set +e
-zsh $here/e2e.sh
+zsh $here/e2e.sh --paid
 code=$?
 set -e
 cp $here/.run/e2e-summary.json $run/ 2>/dev/null || true

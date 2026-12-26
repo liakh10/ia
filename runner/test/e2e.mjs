@@ -26,7 +26,11 @@ installEgress();
 const here = path.dirname(fileURLToPath(import.meta.url));
 const run = path.join(here, '.run');
 const rpc = process.env.RPC_URL || 'http://127.0.0.1:54899';
-const MODELS = (process.env.IA_E2E_MODELS || 'anthropic/claude-haiku-5-5,google/gemini-3.8-flash,enrol/scripted-careful-1').split(',');
+const PAID = process.argv.includes('--paid');
+process.env.IA_BUDGET_USD ||= '1';
+const MODELS = (PAID ? process.env.IA_E2E_MODELS || 'anthropic/claude-haiku-5-5,google/gemini-3.8-flash,enrol/scripted-careful-1' : 'enrol/scripted-greedy-1,enrol/scripted-careful-1').split(',');
+console.log(PAID ? `PAID RUN: ${MODELS.join(', ')}: at most $${Number(process.env.IA_BUDGET_USD).toFixed(2)} a day (adapters/budget.mjs refuses a call that could pass it)`
+  : 'free run, two scripted agents. SKIPPED: agents on real models and their transcripts (no key is opened). With them: --paid, at most $1.00 a day');
 const RUN_WINDOW = Number(process.env.IA_E2E_RUN_WINDOW || 1000), PLANT_WINDOW = Number(process.env.IA_E2E_PLANT_WINDOW || 90);
 const MAX_RUNS = Number(process.env.IA_E2E_MAX_RUNS || 2);
 const SOL = 1_000_000_000;
