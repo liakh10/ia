@@ -199,6 +199,7 @@ label { font-size: var(--fs-small); }
 .ca > span:first-child { font-family: var(--face-display); font-weight: 700; }
 .ca .addr { overflow: hidden; text-overflow: ellipsis; }
 .ca button { background: var(--honey); border: var(--rule-2) solid #15120e; border-radius: var(--radius); color: #15120e; cursor: pointer; font: 600 12px/1 var(--face-mono); padding: 5px var(--s2); }
+@media (max-width: 480px) { .ca:has(button) { display: grid; grid-template-columns: 1fr auto; } .ca:has(button) .addr { grid-row: 2; grid-column: 1 / -1; font-size: min(3.05vw, 12px); letter-spacing: -.01em; overflow: visible; } }
 
 /* footer: the dark propolis band */
 .foot { background: #15120e; color: #f5eedc; padding: var(--s7) var(--margin) var(--s6); margin-top: var(--s7); border-top: var(--rule-2) solid #15120e; }
