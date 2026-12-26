@@ -1,6 +1,7 @@
 /* A Solana wallet in the page. Every wallet the browser offers (wallet-standard wallets, Phantom, Solflare, Backpack) is listed
    in a picker, never just the first one; on localhost the lab's dev wallet is offered too. One connection at a time. */
-import { PublicKey, Transaction } from './chain.js';
+import { PublicKey, Transaction, VersionedTransaction, TransactionMessage, ComputeBudgetProgram } from './chain.js';
+import { makeSender, base58 } from './sending.js';
 import { rpc, LOCAL } from './data.js';
 import { esc } from './fmt.js';
 
@@ -11,7 +12,9 @@ try {
   dispatchEvent(new CustomEvent('wallet-standard:app-ready', { detail: { register } }));
 } catch {}
 
-const W = { name: null, address: null, sign: null, signMessage: null, signAndSend: null };
+const W = { name: null, address: null, sign: null, signMessage: null };
+const none = () => Object.assign(Error('This wallet cannot sign without sending by itself. Use another one.'), { state: 'unsent', human: true });
+const bytesOf = tx => Uint8Array.from(tx.serialize({ requireAllSignatures: false, verifySignatures: false }));
 const emit = () => dispatchEvent(new CustomEvent('ia:wallet', { detail: { address: W.address, name: W.name } }));
 export const address = () => W.address;
 const KEY = 'ia:wallet';
@@ -21,13 +24,13 @@ async function labWallet() {
   try { const r = await fetch('/lab/wallet'); if (!r.ok) return null; return (await r.json()).address; } catch { return null; }
 }
 
-/** what the browser offers, as [{ id, name, connect() → { address, sign(tx) → signed tx, signMessage(bytes) → sig } }] */
+/** what the browser offers, as [{ id, name, connect() → { address, sign(tx) → signed bytes, signMessage(bytes) → sig } }] */
 export async function available() {
   const list = [];
   const lab = await labWallet();
   if (lab) list.push({ id: 'lab', name: 'Lab dev wallet', connect: async () => ({
     address: lab,
-    sign: async tx => { const msg = tx.serializeMessage(); const r = await fetch('/lab/wallet/sign', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: btoa(String.fromCharCode(...msg)) }) }).then(r => r.json()); tx.addSignature(new PublicKey(lab), Uint8Array.from(atob(r.signature), c => c.charCodeAt(0))); return tx; },
+    sign: async tx => { const msg = tx.serializeMessage(); const r = await fetch('/lab/wallet/sign', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: btoa(String.fromCharCode(...msg)) }) }).then(r => r.json()); tx.addSignature(new PublicKey(lab), Uint8Array.from(atob(r.signature), c => c.charCodeAt(0))); return bytesOf(tx); },
     signMessage: async bytes => { const r = await fetch('/lab/wallet/sign', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: btoa(String.fromCharCode(...bytes)) }) }).then(r => r.json()); return Uint8Array.from(atob(r.signature), c => c.charCodeAt(0)); },
   }) });
   const seen = new Set();
@@ -38,9 +41,8 @@ export async function available() {
       const acc = r.accounts[0];
       return {
         address: acc.address,
-        sign: async tx => { const out = await w.features['solana:signTransaction'].signTransaction({ account: acc, chain: chain(), transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }) }); return Transaction.from(out[0].signedTransaction); },
+        sign: async tx => { const f = w.features['solana:signTransaction']; if (!f) throw none(); return (await f.signTransaction({ account: acc, chain: chain(), transaction: bytesOf(tx) }))[0].signedTransaction; },
         signMessage: async bytes => (await w.features['solana:signMessage'].signMessage({ account: acc, message: bytes }))[0].signature,
-        signAndSend: w.features['solana:signAndSendTransaction'] ? async tx => base58((await w.features['solana:signAndSendTransaction'].signAndSendTransaction({ account: acc, chain: chain(), transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }) }))[0].signature) : null,
       };
     } });
   }
@@ -48,9 +50,8 @@ export async function available() {
   for (const [name, p] of injected) if (p && !seen.has(name)) list.push({ id: 'inj:' + name, name, connect: async () => {
     const r = await p.connect();
     return {
-      address: (r && r.publicKey ? r.publicKey : p.publicKey).toString(), sign: tx => p.signTransaction(tx),
+      address: (r && r.publicKey ? r.publicKey : p.publicKey).toString(), sign: async tx => { if (!p.signTransaction) throw none(); return bytesOf(await p.signTransaction(tx)); },
       signMessage: async bytes => { const s = await p.signMessage(bytes, 'utf8'); return s.signature || s; },
-      signAndSend: p.signAndSendTransaction ? async tx => { const o = await p.signAndSendTransaction(tx); const g = o && o.signature !== undefined ? o.signature : o; return typeof g === 'string' ? g : base58(g); } : null,
     };
   } });
   return list;
@@ -86,40 +87,40 @@ export async function connect() {
   if (!list.length) throw Error('No Solana wallet found. Install Phantom, Solflare or Backpack, or open this page in your wallet app.');
   const w = list.length === 1 ? list[0] : await picker(list);
   const c = await w.connect();
-  Object.assign(W, { name: w.name, sign: null, signMessage: null, signAndSend: null, ...c });
+  Object.assign(W, { name: w.name, sign: null, signMessage: null, ...c });
   try { localStorage.setItem(KEY, w.id); } catch {}
   emit();
   return W.address;
 }
 export async function ensure() { return W.address || connect(); }
 
-/** build, simulate, sign in the wallet, send, confirm; returns the signature */
-export async function send(instructions, explain = e => e.message) {
+const notice = text => { try { dispatchEvent(new CustomEvent('wallet:notice', { detail: text })); } catch {} };
+/* the wallet signs and hands the bytes back; it is never asked to send, so what leaves is what this page tried */
+async function signAll(txs) { const back = []; for (const t of txs) back.push(await W.sign(Transaction.from(t.serialize()))); return back; }
+const sender = makeSender({ web3: { VersionedTransaction, TransactionMessage }, rpc, me: () => new PublicKey(W.address), signAll, key: KEY + ':sent', notice });
+setTimeout(() => sender.resume().catch(() => {}), 1200); // what became of a transaction the last page sent
+const budget = (ixs, units, price) => [ComputeBudgetProgram.setComputeUnitLimit({ units }), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: price }), ...ixs];
+
+/** try, sign in the wallet, compare, send, confirm; returns the signature. `least`: lamports the wallet's balance may change by at
+ *  the least, negative when paying (sending.js). LIVE in config.js is the last step of the launch: until then no wallet opens */
+export async function send(instructions, explain = e => e.message, { least } = {}) {
+  if (!LOCAL && !(window.IA && window.IA.LIVE === true)) throw Error('This opens when the launch has finished. Nothing was signed.');
   await ensure();
-  const { blockhash, lastValidBlockHeight } = (await rpc('getLatestBlockhash', [{ commitment: 'confirmed' }])).value;
-  const tx = new Transaction({ feePayer: new PublicKey(W.address), blockhash, lastValidBlockHeight });
-  instructions.forEach(i => tx.add(i));
-  const raw = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
-  const sim = await rpc('simulateTransaction', [btoa(String.fromCharCode(...raw)), { encoding: 'base64', sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed' }]);
-  if (sim.value.err) { const e = Error('simulation failed'); e.logs = sim.value.logs; throw Error(explain(e)); }
-  // the wallet signs and sends through its own RPC (this site's /api/rpc is read-only); the lab's dev wallet only signs, and the lab
-  // server relays its transaction to the lab chain
-  let sig;
-  if (W.signAndSend) sig = await W.signAndSend(tx);
-  else { const signed = await W.sign(tx); sig = await rpc('sendTransaction', [btoa(String.fromCharCode(...signed.serialize())), { encoding: 'base64', preflightCommitment: 'confirmed' }]); }
-  for (let i = 0; i < 60; i++) {
-    const s = (await rpc('getSignatureStatuses', [[sig]])).value[0];
-    if (s && (s.confirmationStatus === 'confirmed' || s.confirmationStatus === 'finalized')) { if (s.err) throw Error('the transaction failed on chain'); return sig; }
-    const h = await rpc('getBlockHeight', [{ commitment: 'confirmed' }]).catch(() => 0);
-    if (h > lastValidBlockHeight) throw Error('the transaction expired before it was confirmed');
-    await new Promise(r => setTimeout(r, 800));
+  try {
+    const r = await sender.run(instructions, { legacy: true, price: 100_000, budget, least });
+    await r.wait();
+    return r.signature;
+  } catch (e) {
+    const text = explain(e);
+    throw Object.assign(Error(e.state === 'failed' ? `It landed and was refused, only the network fee was spent: ${text}` : text), { state: e.state });
   }
-  throw Error('not confirmed in time; check the signature ' + sig);
 }
 export async function signText(text) { await ensure(); return W.signMessage(new TextEncoder().encode(text)); }
 
-const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-export function base58(bytes) { let x = 0n; for (const b of bytes) x = (x << 8n) + BigInt(b); let s = ''; while (x > 0n) { s = B58[Number(x % 58n)] + s; x /= 58n; } for (const b of bytes) { if (b) break; s = '1' + s; } return s; }
+export { base58 };
+
+/* what the trial run showed before the wallet opens, and how an earlier transaction ended */
+addEventListener('wallet:notice', e => { const n = document.querySelector('[data-done]') || document.querySelector('[data-err]'); if (n) n.textContent = e.detail; });
 
 /* the header button */
 emit();

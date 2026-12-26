@@ -1,9 +1,9 @@
 /* The program from the browser, with nothing in between: the IDL the program was built with (copied to /ui/idl.json at build)
    drives a small Borsh codec, PDA derivation and instruction encoding. Only the instructions a visitor signs are used here:
    plant, deposit, request_unbond, withdraw, claim_plant. */
-import { PublicKey, Transaction, TransactionInstruction } from './web3.js';
+import { PublicKey, Transaction, VersionedTransaction, TransactionMessage, ComputeBudgetProgram, TransactionInstruction } from './web3.js';
 import { rpc } from './data.js';
-export { PublicKey, Transaction };
+export { PublicKey, Transaction, VersionedTransaction, TransactionMessage, ComputeBudgetProgram };
 
 const enc = new TextEncoder();
 const concat = (...p) => { const out = new Uint8Array(p.reduce((a, x) => a + x.length, 0)); let o = 0; for (const x of p) { out.set(x, o); o += x.length; } return out; };
@@ -49,7 +49,8 @@ export class Idl {
   }
   async fetch(name, address) {
     const r = await rpc('getAccountInfo', [pk(address).toBase58(), { encoding: 'base64', commitment: 'confirmed' }]);
-    if (!r || !r.value) return null;
+    if (!r) throw Error('The chain did not answer. Try again in a moment.'); // not read is not "not there"
+    if (!r.value) return null;
     const d = b64(r.value.data[0]);
     const disc = this.accounts[name].discriminator;
     if (disc.some((x, i) => d[i] !== x)) return null;
@@ -94,6 +95,7 @@ export class Idl {
     const m = /custom program error: 0x([0-9a-f]+)/i.exec(String(e && e.message || ''));
     if (m && this.errors[parseInt(m[1], 16)]) return this.errors[parseInt(m[1], 16)];
     const s = String(e && e.message || e);
+    if (e && e.human) return s;
     return /reject/i.test(s) ? 'rejected in the wallet' : s.slice(0, 200);
   }
 }

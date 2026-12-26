@@ -12,7 +12,7 @@ const want = new URLSearchParams(location.search).get('agent');
 async function draw() {
   const pu = await api('/purses');
   purses = pu?.purses || [];
-  const cfg = await I.fetch('Config', addr.config(I)).catch(() => null);
+  const cfg = await I.fetch('Config', addr.config(I)).catch(() => null); // the program checks the minimum again
   params = cfg?.params || null;
   $('[data-purses]').innerHTML = purses.length ? `<table><thead><tr><th>Model (exact version)</th><th class="num">Purse SOL</th><th class="num">Owned by sureties</th><th class="num">SOL per 1 SOL of shares</th><th class="num">Runs</th><th class="num">Took bait</th><th class="num">Lost to bounties</th></tr></thead><tbody>${purses.map(p => `<tr><td><a class="mono" href="/agents/${p.agent}">${esc(p.model)}</a></td><td class="num">${sol(p.assetsLamports)}</td><td class="num">${sol(p.ownedLamports)}</td><td class="num">${p.lamportsPerShareE9 ? (Number(p.lamportsPerShareE9) / 1e9).toFixed(4) : '1.0000'}</td><td class="num">${p.stats.runs}</td><td class="num">${Number(p.stats.bent) + Number(p.stats.bentLied)}</td><td class="num">${sol(p.stats.lost)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">The lineup is announced at launch.</p>';
   const sel = $('#agent');
@@ -27,7 +27,7 @@ async function mine() {
   const now = await slot();
   const rows = [];
   for (const p of purses) {
-    const s = await I.fetch('Surety', addr.surety(I, p.agent, me)).catch(() => null);
+    let s; try { s = await I.fetch('Surety', addr.surety(I, p.agent, me)); } catch { $('[data-mine]').innerHTML = '<p class="empty">Your positions could not be read from the chain. They are not changed; reload to try again.</p>'; return; }
     if (!s || s.shares === 0n) continue;
     const total = BigInt(p.shares || '0'), owned = BigInt(p.ownedLamports);
     const value = total ? s.shares * owned / total : 0n;
@@ -53,7 +53,7 @@ $('[data-deposit]').addEventListener('click', async e => {
     const id = Number($('#agent').value);
     const lamports = BigInt(Math.round(Number($('#amount').value) * 1e9));
     if (params && lamports < params.min_deposit) throw Error(`The minimum deposit is ${sol(params.min_deposit)} SOL.`);
-    const sig = await send([I.instruction('deposit', { lamports }, { owner: me, config: addr.config(I), agent: addr.agent(I, id), surety: addr.surety(I, id, me) })], x => I.explain(x));
+    const sig = await send([I.instruction('deposit', { lamports }, { owner: me, config: addr.config(I), agent: addr.agent(I, id), surety: addr.surety(I, id, me) })], x => I.explain(x), { least: -Number(lamports) - 8_000_000 });
     $('[data-done]').textContent = `Deposited (${short(sig)}).`;
     draw();
   } catch (x) { err(x.message); } finally { b.disabled = false; }

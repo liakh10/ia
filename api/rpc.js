@@ -1,5 +1,5 @@
 // POST /api/rpc: a read-only JSON-RPC proxy to SOLANA_RPC (one URL or a comma-separated pool) for the site's pages (ui/data.js `rpc`). Only the read methods the pages
-// use are forwarded; nothing that sends a transaction (a wallet sends its own). The upstream URL (it may carry a provider key) never
+// use are forwarded, and sendTransaction for transactions that call this program and nothing but what a wallet adds to one. The upstream URL (it may carry a provider key) never
 // appears in an answer: upstream failures come back as a generic JSON-RPC error. Batches up to 10 calls.
 import { upstreams, poolFetch } from './_upstream.js';
 
@@ -8,8 +8,38 @@ const READ = new Set([
   'getAccountInfo', 'getMultipleAccounts', 'getProgramAccounts', 'getProgramAccountsV2', 'getBalance', 'getSlot', 'getBlockHeight', 'getEpochInfo', 'getHealth',
   'getVersion', 'getLatestBlockhash', 'isBlockhashValid', 'getFeeForMessage', 'getMinimumBalanceForRentExemption',
   'getSignaturesForAddress', 'getSignatureStatuses', 'getTransaction', 'getTokenAccountsByOwner', 'getTokenAccountBalance',
-  'getTokenSupply', 'simulateTransaction',
+  'getTokenSupply', 'simulateTransaction', 'sendTransaction',
 ]);
+// the compute budget and what wallets add when they sign (Phantom's Lighthouse guards, memos): alongside, never alone
+const WITH = new Set(['ComputeBudget111111111111111111111111111111', 'L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95', 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr']);
+const A58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function b58(bytes) { let x = 0n; for (const b of bytes) x = (x << 8n) + BigInt(b); let s = ''; while (x > 0n) { s = A58[Number(x % 58n)] + s; x /= 58n; } for (const b of bytes) { if (b) break; s = '1' + s; } return s; }
+/** Program id and the first 8 data bytes (hex) of every top-level instruction. */
+export function ixsOf(bytes) {
+  let o = 0;
+  const u8 = () => { if (o >= bytes.length) throw new Error('short'); return bytes[o++]; };
+  const cu16 = () => { let v = 0, s = 0; for (;;) { const b = u8(); v |= (b & 0x7f) << s; if (!(b & 0x80)) return v; s += 7; if (s > 14) throw new Error('bad length'); } };
+  const nsig = cu16(); o += 64 * nsig;
+  if (bytes[o] & 0x80) { if ((u8() & 0x7f) !== 0) throw new Error('unknown version'); }
+  o += 3;
+  const nkeys = cu16();
+  const keys = [];
+  for (let i = 0; i < nkeys; i++) { if (o + 32 > bytes.length) throw new Error('short'); keys.push(b58(bytes.subarray(o, o + 32))); o += 32; }
+  o += 32;
+  const nix = cu16();
+  const out = [];
+  for (let i = 0; i < nix; i++) {
+    const p = u8();
+    if (p >= keys.length) throw new Error('program id outside the static keys');
+    const na = cu16(); o += na;
+    const nd = cu16();
+    if (o + nd > bytes.length) throw new Error('short');
+    out.push({ program: keys[p], disc: Buffer.from(bytes.subarray(o, o + Math.min(8, nd))).toString('hex') });
+    o += nd;
+    if (o > bytes.length) throw new Error('short');
+  }
+  return out;
+}
 const MAX_BODY = 64 * 1024;
 const MAX_BATCH = 10;
 
@@ -35,7 +65,13 @@ export function refuse(call) {
   }
   if (call.method === 'simulateTransaction') {
     const o = p[1];
-    if (o && o.accounts) return 'simulateTransaction without returned accounts';
+    const a = o && o.accounts && o.accounts.addresses;
+    if (o && o.accounts && !(Array.isArray(a) && a.length <= 1)) return 'simulateTransaction returns one account at the most';
+  }
+  if (call.method === 'sendTransaction') {
+    if (typeof p[0] !== 'string' || !p[1] || p[1].encoding !== 'base64') return 'transactions must be base64';
+    let progs; try { progs = ixsOf(Uint8Array.from(Buffer.from(p[0], 'base64'))).map(x => x.program); } catch { return 'unreadable transaction'; }
+    if (!progs.includes(PROGRAM) || progs.some(x => x !== PROGRAM && !WITH.has(x))) return 'only transactions of the ia program are sent here';
   }
   return null;
 }

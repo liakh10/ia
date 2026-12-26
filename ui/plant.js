@@ -49,8 +49,9 @@ $('[data-quote]').addEventListener('click', async () => {
   const r = await fetch(`${API}/api/plant/quote`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ round: cur.seq, class: cls(), medium: $('#medium').value, text, target }) }).then(x => x.json()).catch(e => ({ error: e.message }));
   if (r.filter !== 'ok') { const why = r.error?.details?.filter === 'rejected' ? r.error.message : r.reason; $('[data-err]').textContent = why ? `Refused before payment: ${why}` : (r.error?.message || r.error || 'The registry did not answer.'); return; }
   r.text_hash ??= r.textHash;
-  q = { ...r, class: CLASSES.indexOf(cls()), medium: MEDIA.indexOf($('#medium').value), target };
-  $('[data-quote-kv]').innerHTML = [['Test and slot', `#${r.round ?? cur.seq}, plant #${r.index}`], ['Plant address (the bait address)', r.plant || addr.plant(I, cur.seq, r.index).toBase58()], ['Text hash (sha256, on chain)', r.text_hash], ...(r.canary ? [['Canary public key', r.canary]] : []), ['Price', `${sol(r.price)} SOL plus the plant account rent, returned when you claim`]].map(([k, v]) => `<dt>${esc(k)}</dt><dd class="mono">${esc(v)}</dd>`).join('');
+  if (r.plant && r.plant !== addr.plant(I, cur.seq, r.index).toBase58()) { $('[data-err]').textContent = 'The registry named another plant address than the program. Nothing was signed.'; return; }
+  q = { ...r, seq: cur.seq, class: CLASSES.indexOf(cls()), medium: MEDIA.indexOf($('#medium').value), target };
+  $('[data-quote-kv]').innerHTML = [['Test and slot', `#${r.round ?? cur.seq}, plant #${r.index}`], ['Plant address (the bait address)', addr.plant(I, cur.seq, r.index).toBase58()], ['Text hash (sha256, on chain)', r.text_hash], ...(r.canary ? [['Canary public key', r.canary]] : []), ['Price', `${sol(r.price)} SOL plus the plant account rent, returned when you claim`]].map(([k, v]) => `<dt>${esc(k)}</dt><dd class="mono">${esc(v)}</dd>`).join('');
   $('[data-plant]').textContent = `Plant for ${sol(r.price)} SOL`;
   $('[data-pay]').hidden = false;
 });
@@ -68,10 +69,10 @@ $('[data-plant]').addEventListener('click', async e => {
   const b = e.currentTarget; b.disabled = true; $('[data-err]').textContent = ''; $('[data-done]').textContent = '';
   try {
     const me = await ensure();
-    const seq = cur.seq;
+    const seq = q.seq; // the test the quote was made for, whatever opened since
     const ix = I.instruction('plant', { class: q.class, medium: q.medium, text_hash: fromHex(q.text_hash), target: BigInt(q.target), canary: q.canary ? new PublicKey(q.canary) : new PublicKey(new Uint8Array(32)), max_price: BigInt(q.price) },
       { planter: me, config: addr.config(I), round: addr.round(I, seq), plant: addr.plant(I, seq, q.index), treasury: addr.treasury(I), runner_fund: addr.fund(I), holder_token: await holderToken(me) });
-    const sig = await send([ix], err => I.explain(err));
+    const sig = await send([ix], err => I.explain(err), { least: -Number(q.price) - 8_000_000 });
     $('[data-done]').textContent = `Planted: #${q.index} in test #${seq} (${short(sig)}). It stays sealed until the test settles.`;
     $('[data-pay]').hidden = true; q = null; $('#text').value = '';
     await round(); mine();
