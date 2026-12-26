@@ -25,8 +25,30 @@ let rid = 0;
 export async function rpc(method, params = []) {
   const r = await fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rid, method, params }) });
   const j = await r.json();
-  if (j.error) { const e = Error(j.error.message); e.data = j.error.data; throw e; }
+  if (j.error) { const e = Error(j.error.message); e.code = j.error.code; e.data = j.error.data; throw e; }
   return j.result;
+}
+/** every account of the program that matches, page by page; the old method when a node has no pages. A list that cannot be read throws. */
+export async function programAccounts(program, filters) {
+  const base = { encoding: 'base64', commitment: 'confirmed', filters }, out = new Map();
+  let key = null;
+  try {
+    for (let n = 0; n < 50; n++) {
+      const r = await rpc('getProgramAccountsV2', [program, { ...base, limit: 1000, ...(key ? { paginationKey: key } : {}) }]);
+      const box = r && r.value && !Array.isArray(r.value) ? r.value : r, list = Array.isArray(r) ? r : box.accounts || box.value;
+      if (!Array.isArray(list)) throw Error('the list came back in an unknown form');
+      for (const a of list) out.set(a.pubkey, a);
+      const next = box.paginationKey || r.paginationKey || null;
+      if (!next) return [...out.values()];
+      if (next === key) break;
+      key = next;
+    }
+    throw Error('the list did not end');
+  } catch (e) {
+    if (key || !(e.code === -32601 || e.code === -32010 || /not served|method not found|personal token/i.test(e.message))) throw e;
+    const r = await rpc('getProgramAccounts', [program, base]);
+    return Array.isArray(r) ? r : r.value;
+  }
 }
 export const slot = () => rpc('getSlot', [{ commitment: 'confirmed' }]);
 /** the runner's live stream (BUILD interface 3): onEntry({seq, agent, run, entry}) for every transcript entry */

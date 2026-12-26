@@ -136,20 +136,44 @@ export class Rpc implements RpcLike {
     return { slot: slot || (await this.getSlot()), accounts };
   }
 
+  /** Every matching account: getProgramAccountsV2 page by page, the older method when a node has no pages. Never a partial list. */
+  private async scan(programId: string, filters: MemcmpFilter[]): Promise<{ slot: number | null; accounts: AccountData[] }> {
+    const base = { encoding: "base64", commitment: this.commitment, filters };
+    const seen = new Map<string, AccountData>();
+    const add = (list: any[]) => list.forEach((x: any) => seen.set(x.pubkey, this.toAccount(x.pubkey, x.account)!));
+    let key: string | null = null;
+    let slot: number | null = null;
+    try {
+      for (let n = 0; n < 1000; n++) {
+        const r: any = await this.call("getProgramAccountsV2", [programId, { ...base, limit: 1000, ...(key ? { paginationKey: key } : {}) }]);
+        const box: any = r?.value && !Array.isArray(r.value) ? r.value : r;
+        const list = Array.isArray(r) ? r : box?.accounts ?? box?.value;
+        if (!Array.isArray(list)) throw new RpcError("getProgramAccountsV2: unknown answer");
+        add(list);
+        const at = r?.context?.slot;
+        if (typeof at === "number") slot = slot === null ? at : Math.min(slot, at);
+        const next: string | null = box?.paginationKey ?? r?.paginationKey ?? null;
+        if (!next) return { slot, accounts: [...seen.values()] };
+        if (next === key) throw new RpcError("getProgramAccountsV2: the same page twice");
+        key = next;
+      }
+      throw new RpcError("getProgramAccountsV2: the list did not end");
+    } catch (e: any) {
+      if (key || !(e?.code === -32601 || e?.code === -32010 || e?.code === 403 || /not served|method not found|personal token/i.test(String(e?.message)))) throw e;
+    }
+    const r: any = await this.call("getProgramAccounts", [programId, { ...base, withContext: true }]);
+    add(Array.isArray(r) ? r : r.value);
+    return { slot: Array.isArray(r) ? null : r.context?.slot ?? null, accounts: [...seen.values()] };
+  }
+
   async getProgramAccountsWithSlot(programId: string, filters: MemcmpFilter[]): Promise<{ slot: number; accounts: AccountData[] }> {
-    const r: any = await this.call("getProgramAccounts", [programId, { encoding: "base64", commitment: this.commitment, filters, withContext: true }]);
-    const list = Array.isArray(r) ? r : r.value;
-    const slot = Array.isArray(r) ? await this.getSlot() : r.context?.slot ?? (await this.getSlot());
-    return { slot, accounts: list.map((x: any) => this.toAccount(x.pubkey, x.account)!) };
+    const before = await this.getSlot(); // never newer than the list
+    const r = await this.scan(programId, filters);
+    return { slot: r.slot ?? before, accounts: r.accounts };
   }
 
   async getProgramAccounts(programId: string, filters: MemcmpFilter[]): Promise<AccountData[]> {
-    const r: any = await this.call("getProgramAccounts", [
-      programId,
-      { encoding: "base64", commitment: this.commitment, filters },
-    ]);
-    const list = Array.isArray(r) ? r : r.value;
-    return list.map((x: any) => this.toAccount(x.pubkey, x.account)!);
+    return (await this.scan(programId, filters)).accounts;
   }
 }
 

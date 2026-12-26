@@ -7,10 +7,8 @@
         (plant window 3,000 slots, run window 1,500, min plant 0.1 SOL, 83/12/5, bounty 5% capped 25%, unbond 9,000, rotation 216,000,
         claim window 1,512,000, Open League closed). It STOPS if a config already names another runner (rotation = propose_runner,
         which waits the delay)
-     2. the coin's address first: a mint key ending in "pump" (made once into --mint-key, or taken from there), or the owner's own CA
-        (in config.js or --ca): CA and PROGRAM into config.js, coin.json written, pushed, the live site checked until it shows the CA
-     3. the root coin on pump.fun (NAME and TICKER from config.js): a plain create_v2 from this wallet, 100% of its creator fees to this
-        wallet, no fee sharing, no buy unless --buy <SOL>; with the owner's own CA the script waits for his create and checks its creator;
+     2. the coin's address first: the owner's own CA (in config.js or --ca; a rehearsal on the local clone makes a test one): CA and PROGRAM into config.js, coin.json written, pushed, the live site checked until it shows the CA
+     3. the root coin on pump.fun: the script waits for the owner's create, without a time limit, and checks its creator is this wallet;
         START (the create's block time) into config.js
      4. set_roles(root mint): a planter holding 1,000,000 $IA pays no treasury share
      5. the lineup: program/lineup.json's exact model versions as agents 0, 1, … (add_agent); an agent already on chain must carry the
@@ -22,7 +20,7 @@
      8. LIVE: true pushed; a commit is pushed even when nothing changed, so production always redeploys
    Nothing optional is spent: no dev buy, no plant, no surety and no purse money from the dev.
 
-     node program/launch.mjs --keypair ~/keys/ia-dev.json [--mint-key ~/keys/ia-mint.json] [--ca <CA>] [--buy 0]
+     node program/launch.mjs --keypair ~/keys/ia-dev.json [--ca <CA>]
      node program/launch.mjs --dry --as <dev pubkey>        what it would do, nothing sent
      --url http://127.0.0.1:52899 [--config <file>] [--host http://127.0.0.1:<port>] [--runner <pubkey>] is a rehearsal on a local
      clone: nothing pushed, Vercel untouched.
@@ -62,6 +60,10 @@ let signer = null, dev;
 const devFile = home(flag('keypair', '~/keys/ia-dev.json'));
 if (DRY) dev = new PublicKey(flag('as'));
 else { try { signer = loadKey(devFile); } catch { console.log('\n  could not read the dev key file (pass --keypair)\n'); process.exit(1); } dev = signer.publicKey; }
+
+/* the coin is always the owner's: on mainnet nothing here makes one, and nothing is spent before its address is known */
+if (!LOCAL && !DRY && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(flag('ca', field('CA')))) { console.log('\n  STOPPED: no CA. Put the address of your own coin into CA in config.js (or pass --ca). Nothing was spent.\n'); process.exit(1); }
+if (!LOCAL && !DRY && !flag('runner', '') && !pubOf('~/.config/ia/runner.json')) { console.log('\n  STOPPED: no runner key. Run node runner/cli.mjs keygen first. Nothing was spent.\n'); process.exit(1); }
 
 // step 0: crons parked until launch go back into vercel.json, pushed and deployed before anything else
 {
@@ -130,7 +132,7 @@ if (h) {
 
 /* 2. the CA first */
 const rootSet = h && !h.rootMint.equals(PublicKey.default);
-const mintFile = home(flag('mint-key', LOCAL ? path.join(here, 'test/.run/root-mint.json') : '~/keys/ia-mint.json'));
+const mintFile = LOCAL ? home(flag('mint-key', path.join(here, 'test/.run/root-mint.json'))) : path.join(here, 'no-mint-key-on-mainnet'); // a mint key is for the rehearsal only
 let mintKp = null, MINT;
 // the owner's own CA (the address pump.fun's create form offers): in config.js before this run, or --ca; then no key is ground here and
 // the coin is created by him on pump.fun from this same wallet

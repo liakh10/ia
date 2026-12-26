@@ -1,7 +1,7 @@
 /* Plant bait: the registry's quote (filter, hash, canary, price), then the plant transaction signed in the visitor's wallet, then
    claims for the visitor's settled plants. */
 import { $, esc, sol, short } from './fmt.js';
-import { api, currentRound, rpc, slot, phase, about, geo, PHASE_TEXT, API } from './data.js';
+import { api, currentRound, rpc, programAccounts, slot, phase, about, geo, PHASE_TEXT, API } from './data.js';
 import { loadIdl, addr, PublicKey, fromHex, b64 } from './chain.js';
 import { send, ensure, address } from './wallet.js';
 
@@ -82,7 +82,8 @@ $('[data-plant]').addEventListener('click', async e => {
 async function mine() {
   const me = address();
   if (!me) return;
-  const list = await rpc('getProgramAccounts', [I.program.toBase58(), { encoding: 'base64', commitment: 'confirmed', filters: [{ memcmp: { offset: 0, bytes: b58(I.accounts.Plant.discriminator) } }, { memcmp: { offset: 17, bytes: me } }] }]).catch(() => []);
+  const list = await programAccounts(I.program.toBase58(), [{ memcmp: { offset: 0, bytes: b58(I.accounts.Plant.discriminator) } }, { memcmp: { offset: 17, bytes: me } }]).catch(() => null);
+  if (!list) { $('[data-mine]').innerHTML = '<p class="empty">Your plants could not be read from the chain. Nothing was changed; reload to try again.</p>'; return; }
   const plants = list.map(x => ({ address: x.pubkey, ...I.decode({ defined: { name: 'Plant' } }, b64(x.account.data[0]), 8)[0] })).sort((a, b) => Number(b.round - a.round) || b.idx - a.idx);
   if (!plants.length) { $('[data-mine]').innerHTML = '<p class="empty">No unclaimed plants in this wallet.</p>'; return; }
   const rows = [];

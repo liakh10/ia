@@ -5,7 +5,7 @@ import { upstreams, poolFetch } from './_upstream.js';
 
 const PROGRAM = process.env.IA_PROGRAM || 'CAnntf6D3Ec3jZpzqSDmShvWbmvF6Dhk9rJYR1jxyVnr';
 const READ = new Set([
-  'getAccountInfo', 'getMultipleAccounts', 'getProgramAccounts', 'getBalance', 'getSlot', 'getBlockHeight', 'getEpochInfo', 'getHealth',
+  'getAccountInfo', 'getMultipleAccounts', 'getProgramAccounts', 'getProgramAccountsV2', 'getBalance', 'getSlot', 'getBlockHeight', 'getEpochInfo', 'getHealth',
   'getVersion', 'getLatestBlockhash', 'isBlockhashValid', 'getFeeForMessage', 'getMinimumBalanceForRentExemption',
   'getSignaturesForAddress', 'getSignatureStatuses', 'getTransaction', 'getTokenAccountsByOwner', 'getTokenAccountBalance',
   'getTokenSupply', 'simulateTransaction',
@@ -21,11 +21,12 @@ export function refuse(call) {
   if (!READ.has(call.method)) return `method ${call.method} is not served here (read-only proxy)`;
   const p = call.params === undefined ? [] : call.params;
   if (!Array.isArray(p)) return 'params must be an array';
-  if (call.method === 'getProgramAccounts') {
+  if (call.method === 'getProgramAccounts' || call.method === 'getProgramAccountsV2') {
     // only the ia program, and only with filters: an unfiltered scan of a large program is not a page's job
     if (p[0] !== PROGRAM) return 'getProgramAccounts is served for the ia program only';
     const f = p[1] && p[1].filters;
     if (!Array.isArray(f) || !f.length) return 'getProgramAccounts needs filters';
+    if (call.method === 'getProgramAccountsV2' && !(Number(p[1].limit) > 0 && Number(p[1].limit) <= 1000)) return 'getProgramAccountsV2 needs a limit of 1 to 1000';
   }
   if (call.method === 'getTransaction') {
     // mainnet carries version-1 transactions: ask for them explicitly (a request without the field fails on any of them)

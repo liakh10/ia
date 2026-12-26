@@ -14,7 +14,9 @@
      node program/wind-down.mjs --keypair ~/keys/ia-dev.json
      node program/wind-down.mjs --dry --as <dev pubkey>       what it would do, nothing sent
      --url http://127.0.0.1:52899 for a local chain (test/closing.mjs) */
-import { web3, flag, has, home, sol, t, guard, pickUrl, isLocal, connOf, loadKey, makeIa, makeSender, solOps, authorityOf } from './ops.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { SITE, web3, flag, has, home, sol, t, guard, pickUrl, isLocal, connOf, loadKey, makeIa, makeSender, solOps, authorityOf } from './ops.mjs';
 guard();
 const { PublicKey } = web3;
 
@@ -85,8 +87,23 @@ else {
   await run([await m.closeConfig().accountsPartial({ ...admin, treasury: K.treasury, runnerFund: K.fund, dev: c.dev }).instruction()], 'close_config: config, treasury and runner fund to the dev');
 }
 if (!DRY) {
-  const left = await conn.getProgramAccounts(PID).catch(() => []);
-  console.log(left.length ? `  WARNING: the program still owns ${left.length} account(s)` : '  the program owns no account');
+  const left = await conn.getProgramAccounts(PID); // an unread list stops the run here, before the program is closed
+  if (left.length) { console.log(`  STOPPED: the program still owns ${left.length} account(s) with ${sol(left.reduce((s, a) => s + a.account.lamports, 0))} SOL. The program was not closed; run this again.\n`); process.exit(1); }
+  console.log('  the program owns no account');
+}
+
+/* the site's lookup table (ALT in config.js): switched off now, its rent comes back on a run about 5 minutes later (the chain's own delay) */
+{
+  const at = (/\bALT\s*:\s*"([^"]+)"/.exec(fs.readFileSync(path.resolve(home(flag('config', path.join(SITE, 'config.js')))), 'utf8')) || [])[1];
+  const { AddressLookupTableProgram: T, AddressLookupTableAccount: A } = web3;
+  const info = at ? await conn.getAccountInfo(new PublicKey(at)) : null;
+  if (info && info.owner.equals(T.programId)) {
+    const s = A.deserialize(info.data), key = { lookupTable: new PublicKey(at), authority: dev };
+    if (!s.authority || !s.authority.equals(dev)) console.log('  the lookup table belongs to another key: left alone');
+    else if (s.deactivationSlot === 2n ** 64n - 1n) await run([T.deactivateLookupTable(key)], `the lookup table switched off: run this again in about 5 minutes for its ${sol(info.lamports)} SOL`, 20_000);
+    else if (BigInt(await conn.getSlot('confirmed')) - s.deactivationSlot > 520n) await run([T.closeLookupTable({ ...key, recipient: dev })], `the lookup table closed: ${sol(info.lamports)} SOL back`, 20_000);
+    else console.log(`  the lookup table is still switching off: run this again in a few minutes for its ${sol(info.lamports)} SOL`);
+  }
 }
 
 /* 7 */
@@ -98,6 +115,7 @@ if (!has('keep-program')) {
     console.log(`  ${t()}  sol-ops close ia…`);
     const r = solOps('close', keyFile, url);
     console.log(r.tail);
+    if (r.status !== 0) { console.log('  the program was not closed: run this again\n'); process.exit(1); }
   }
 }
 if (!DRY) console.log(`\n  done: ${sol((await conn.getBalance(dev, 'confirmed')) - start)} SOL back to the dev in this run\n`);

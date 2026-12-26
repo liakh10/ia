@@ -124,15 +124,17 @@ ok(dayOne, 'day one: a surety deposits 1 SOL behind agent 0, a round opens, an i
 const dry = await node('wind-down.mjs', ['--url', RPC, '--dry', '--as', dev.publicKey.toBase58()]);
 ok(dry.code === 0, 'wind-down.mjs --dry simulates', show(dry));
 const s0 = await lam(surety.publicKey), p0 = await lam(planter.publicKey), dd = await lam(dev.publicKey);
-const w = await node('wind-down.mjs', ['--url', RPC, '--keypair', devFile]);
+const w = await node('wind-down.mjs', ['--url', RPC, '--keypair', devFile, '--config', cfg]);
 ok(w.code === 0 && w.out.includes('the program owns no account'), 'wind-down.mjs closes everything in one run', show(w));
+ok(/the lookup table switched off/.test(w.out), 'the lookup table is switched off by the same run', show(w));
 const shut = await authorityOf(conn, PID);
 ok((await conn.getProgramAccounts(PID)).length === 0 && (shut === undefined || shut === 'closed'), 'the program owns nothing and is closed', String(shut));
 ok(await lam(surety.publicKey) - s0 > BigInt(SOL), 'the surety got its 1 SOL back, plus its share of the plant fees and its account rent');
 ok(await lam(planter.publicKey) > p0, 'the planter got its plant\'s and the round\'s rent back');
 ok(await lam(dev.publicKey) > dd, `the dev got the program rent, the agents' rent and the fees back (+${(Number(await lam(dev.publicKey) - dd) / 1e9).toFixed(4)} SOL)`);
-const w2 = await node('wind-down.mjs', ['--url', RPC, '--keypair', devFile]);
+const w2 = await node('wind-down.mjs', ['--url', RPC, '--keypair', devFile, '--config', cfg]);
 ok(w2.code === 0 && w2.out.includes('already closed'), 'a second wind-down has nothing to do', show(w2));
+ok(/the lookup table is still switching off/.test(w2.out), 'the second run says when the lookup table can be closed', show(w2));
 
 server.close();
 fs.writeFileSync(path.join(run, OWN_CA ? 'own-ca.txt' : 'rehearse.txt'), `${pass}/${total}\n`);

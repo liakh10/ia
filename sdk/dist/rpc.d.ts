@@ -91,6 +91,8 @@ export declare class Rpc implements RpcLike {
         slot: number;
         accounts: (AccountData | null)[];
     }>;
+    /** Every matching account: getProgramAccountsV2 page by page, the older method when a node has no pages. Never a partial list. */
+    private scan;
     getProgramAccountsWithSlot(programId: string, filters: MemcmpFilter[]): Promise<{
         slot: number;
         accounts: AccountData[];

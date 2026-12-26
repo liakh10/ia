@@ -13,6 +13,16 @@ export function upstreams(env = process.env) {
   return list;
 }
 
+/** the node refuses the method itself (Agave 5.0 dropped the account lists; some nodes want a token for them): not an answer of the chain */
+async function notServed(r) {
+  if (r.status === 401 || r.status === 403) return true;
+  const len = Number(r.headers.get('content-length') || 0);
+  if (len > 4096) return false;
+  const text = await r.clone().text().catch(() => '');
+  if (text.length > 4096 || !/"error"/.test(text)) return false;
+  return /"code"\s*:\s*(-32601|-32010)\b|method not found|personal token/i.test(text);
+}
+
 let sticky = 0; // the index that answered last, per warm instance
 
 /** fetch(url-ignored, init) over the upstream list: the answer of the first upstream that is not 429/5xx/unreachable, else the last answer */
@@ -27,6 +37,7 @@ export function poolFetch(list, { perTryMs = 8000 } = {}) {
       try {
         const r = await fetch(list[i], { ...init, signal });
         if (r.status === 429 || r.status >= 500) { last = r; continue; }
+        if (await notServed(r)) { last = last || r; continue; } // this node does not serve the method: the next one may
         sticky = i;
         return r;
       } catch (e) {

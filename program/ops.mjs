@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { makeScan } from './scan.mjs';
 const require = createRequire(import.meta.url);
 export const web3 = require('@solana/web3.js');
 export const anchor = require('@coral-xyz/anchor');
@@ -40,7 +41,20 @@ export async function pickUrl() {
   return 'https://solana-rpc.publicnode.com';
 }
 export const isLocal = url => /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(url);
-export const connOf = url => new Connection(url, 'confirmed');
+/* lists (rounds, sureties, agents) are read page by page through scan.mjs: a list that could not be read whole throws, it is never "none" */
+export const connOf = url => {
+  const conn = new Connection(url, 'confirmed');
+  const rpc = async (method, params) => {
+    for (let a = 0; ; a++) {
+      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(30_000) }).catch(e => ({ failed: e }));
+      if (r.failed || r.status === 429 || r.status >= 500) { if (a < 5) { await sleep(600 * 2 ** a); continue; } throw Object.assign(Error(`${method}: the node did not answer${r.status ? ` (${r.status})` : ''}`), { code: r.status || -32603 }); }
+      const j = await r.json();
+      if (j.error) throw Object.assign(Error(`${method}: ${hideKey(j.error.message)}`), { code: j.error.code });
+      return j.result;
+    }
+  };
+  return makeScan({ rpc }).patchConnection(conn, { PublicKey });
+};
 
 export function loadKey(file) {
   const raw = fs.readFileSync(home(file), 'utf8').trim();
@@ -68,7 +82,8 @@ export function makeIa(conn, payer) {
     programData: PublicKey.findProgramAddressSync([PID.toBuffer()], new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111'))[0],
     slotHashes: new PublicKey('SysvarS1otHashes111111111111111111111111111'),
   };
-  const fetch = async (kind, addr) => { try { return await program.account[kind].fetch(addr, 'confirmed'); } catch { return null; } };
+  // null only when the chain says the account is not there; a read that failed throws (it must never look like "closed")
+  const fetch = async (kind, addr) => program.account[kind].fetchNullable(addr, 'confirmed');
   const all = async kind => program.account[kind].all();
   return { program, idl, PID, K, fetch, all, m: program.methods };
 }

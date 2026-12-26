@@ -1,7 +1,7 @@
 /* The program from the browser, with nothing in between: the IDL the program was built with (copied to /ui/idl.json at build)
    drives a small Borsh codec, PDA derivation and instruction encoding. Only the instructions a visitor signs are used here:
    plant, deposit, request_unbond, withdraw, claim_plant. */
-import { PublicKey, Transaction, TransactionInstruction } from 'https://esm.sh/@solana/web3.js@1.98.4?bundle';
+import { PublicKey, Transaction, TransactionInstruction } from './web3.js';
 import { rpc } from './data.js';
 export { PublicKey, Transaction };
 
