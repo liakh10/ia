@@ -72,7 +72,7 @@ function picker(list) {
 /** on a phone without an injected wallet: open this page inside a wallet app's browser (Phantom, Solflare deep links) */
 function deepLinks() {
   const here = encodeURIComponent(location.href), ref = encodeURIComponent(location.origin);
-  const links = [['Phantom', `https://phantom.app/ul/browse/${here}?ref=${ref}`], ['Solflare', `https://solflare.com/ul/v1/browse/${here}?ref=${ref}`]];
+  const links = [['Phantom', `https://phantom.com/ul/browse/${here}?ref=${ref}`], ['Solflare', `https://solflare.com/ul/v1/browse/${here}?ref=${ref}`]];
   const box = document.createElement('div');
   box.className = 'wallet-pick';
   box.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Open in a wallet app"><strong>Open this page in your wallet app</strong>${links.map(([n, u]) => `<a class="btn ghost" href="${esc(u)}">${esc(n)}</a>`).join('')}<button class="btn small ghost">Cancel</button></div>`;
